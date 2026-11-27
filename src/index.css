@@ -1,1 +1,13 @@
 @import "tailwindcss";
+
+html,
+body,
+#root {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    background: #f8fafc;
+    font-family: system-ui, -apple-system, sans-serif;
+}
