@@ -1,0 +1,40 @@
+import { format, parseISO } from 'date-fns'
+import { formatMoney } from '../lib/format'
+import { categoryColor, categoryIcon, type Transaction } from '../types'
+type Props = {
+    items: Transaction[]
+    showDate?: boolean
+    onSelect: (t: Transaction) => void
+}
+
+export default function TransactionList({ items, showDate = false, onSelect }: Props) {
+    if (items.length === 0) {
+        return <p className="py-6 text-center text-sm text-slate-400">No transactions</p>
+    }
+    return (
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-card shadow-sm">
+            {items.map((t) => (
+                <li key={t.id}>
+                    <button
+                        onClick={() => onSelect(t)}
+                        className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-slate-50"
+                    >
+                        <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg"
+                            style={{ background: categoryColor(t.category) + '22' }}
+                        >
+                            {categoryIcon(t.category)}
+                        </span>                        <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-slate-800">{t.note || t.category}</span>
+                            <span className="block text-xs text-slate-400">
+                                {t.category}
+                                {showDate && ` · ${format(parseISO(t.date), 'EEE d MMM')}`}
+                            </span>
+                        </span>
+                        <span className="font-semibold tabular-nums text-slate-900">{formatMoney(t.amount)}</span>
+                    </button>
+                </li>
+            ))}
+        </ul>
+    )
+}

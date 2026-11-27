@@ -1,8 +1,12 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import ProtectedRoute from './auth/ProtectedRoute'
+import Layout from './components/Layout'
 import Login from './pages/Login'
 import Home from './pages/Home'
+import Calendar from './pages/Calendar'
+import Month from './pages/Month'
+import Presets from './pages/Presets'
 
 export default function App() {
   return (
@@ -11,13 +15,18 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route
-            path="/"
             element={
               <ProtectedRoute>
-                <Home />
+                <Layout />
               </ProtectedRoute>
             }
-          />
+          >
+            <Route path="/" element={<Home />} />
+            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/history" element={<Month />} />
+            <Route path="/presets" element={<Presets />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
