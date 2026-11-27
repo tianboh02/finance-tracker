@@ -1,6 +1,8 @@
 import { format, parseISO } from 'date-fns'
 import { formatMoney } from '../lib/format'
+import { stagger } from '../lib/stagger'
 import { categoryColor, categoryIcon, type Transaction } from '../types'
+
 type Props = {
     items: Transaction[]
     showDate?: boolean
@@ -13,18 +15,19 @@ export default function TransactionList({ items, showDate = false, onSelect }: P
     }
     return (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-card shadow-sm">
-            {items.map((t) => (
-                <li key={t.id}>
+            {items.map((t, i) => (
+                <li key={t.id} className="rise" style={stagger(i)}>
                     <button
                         onClick={() => onSelect(t)}
-                        className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-slate-50"
+                        className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50"
                     >
                         <span
                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg"
                             style={{ background: categoryColor(t.category) + '22' }}
                         >
                             {categoryIcon(t.category)}
-                        </span>                        <span className="min-w-0 flex-1">
+                        </span>
+                        <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium text-slate-800">{t.note || t.category}</span>
                             <span className="block text-xs text-slate-400">
                                 {t.category}

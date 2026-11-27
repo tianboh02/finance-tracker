@@ -83,11 +83,11 @@ export default function AddTransaction({ initial, defaultDate, onClose }: Props)
         }`
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-sm" onClick={onClose}>
+        <div className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-sm anim-fade" onClick={onClose}>
             <form
                 onSubmit={submit}
                 onClick={(e) => e.stopPropagation()}
-                className="mx-auto max-h-[92vh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-[2rem] bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl"
+                className="mx-auto max-h-[92vh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-[2rem] bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl anim-sheet"
             >
                 <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200" />
                 <div className="flex items-center justify-between">

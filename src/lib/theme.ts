@@ -1,27 +1,48 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
-type Mode = 'system' | 'light' | 'dark'
+export type Mode = 'system' | 'light' | 'dark'
+
 const KEY = 'theme'
-const query = () => window.matchMedia('(prefers-color-scheme: dark)')
+const mq = window.matchMedia('(prefers-color-scheme: dark)')
+const listeners = new Set<() => void>()
 
-function apply(mode: Mode) {
-    const dark = mode === 'dark' || (mode === 'system' && query().matches)
+let mode: Mode = 'system'
+try {
+    mode = (localStorage.getItem(KEY) as Mode) || 'system'
+} catch {
+    mode = 'system'
+}
+
+function apply() {
+    const dark = mode === 'dark' || (mode === 'system' && mq.matches)
     document.documentElement.classList.toggle('dark', dark)
 }
 
+mq.addEventListener('change', () => {
+    if (mode === 'system') apply()
+})
+apply()
+
+export function setMode(m: Mode) {
+    mode = m
+    try {
+        localStorage.setItem(KEY, m)
+    } catch {
+        // storage unavailable, the choice just won't persist
+    }
+    apply()
+    listeners.forEach((l) => l())
+}
+
+const subscribe = (cb: () => void) => {
+    listeners.add(cb)
+    return () => {
+        listeners.delete(cb)
+    }
+}
+
 export function useTheme() {
-    const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(KEY) as Mode) || 'system')
-
-    useEffect(() => {
-        localStorage.setItem(KEY, mode)
-        apply(mode)
-        if (mode !== 'system') return
-        const mq = query()
-        const onChange = () => apply('system')
-        mq.addEventListener('change', onChange)
-        return () => mq.removeEventListener('change', onChange)
-    }, [mode])
-
-    const cycle = () => setMode((m) => (m === 'system' ? 'light' : m === 'light' ? 'dark' : 'system'))
-    return { mode, cycle }
+    const current = useSyncExternalStore(subscribe, () => mode)
+    const cycle = () => setMode(current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system')
+    return { mode: current, cycle }
 }

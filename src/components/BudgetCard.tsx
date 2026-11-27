@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { format, getDaysInMonth, isSameMonth } from 'date-fns'
 import { formatMoney } from '../lib/format'
+import AnimatedMoney from './AnimatedMoney'
 
 type Props = {
     monthDate: Date
@@ -52,7 +53,7 @@ export default function BudgetCard({ monthDate, spent, budget, onSave }: Props) 
             <div className="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
 
             <div className="relative flex items-center justify-between text-sm text-white/80">
-                <span className="font-medium">{format(monthDate, 'MMMM yyyy')}</span>
+                <span className="font-medium"><AnimatedMoney value={Math.abs(left)} /></span>
                 {!editing && (
                     <button onClick={startEdit} className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
                         {budget ? 'Edit budget' : 'Set budget'}
@@ -74,7 +75,7 @@ export default function BudgetCard({ monthDate, spent, budget, onSave }: Props) 
                         <button
                             onClick={save}
                             disabled={saving}
-                            className="rounded-2xl bg-white/95 px-5 font-semibold text-indigo-700 disabled:opacity-60"
+                            className="rounded-2xl bg-white/95 px-5 font-semibold text-[#4338ca] disabled:opacity-60"
                         >
                             {saving ? '…' : 'Save'}
                         </button>
@@ -89,7 +90,7 @@ export default function BudgetCard({ monthDate, spent, budget, onSave }: Props) 
 
                     <div className="relative mt-5 h-2.5 rounded-full bg-white/20">
                         <div
-                            className={`h-full rounded-full ${left < 0 ? 'bg-rose-300' : 'bg-white'}`}
+                            className={`anim-grow h-full rounded-full transition-[width] duration-700 ${left < 0 ? 'bg-rose-300' : 'bg-white'}`}
                             style={{ width: `${pct}%` }}
                         />
                         {isCurrent && (

@@ -1,5 +1,6 @@
 import { eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from 'date-fns'
 import { formatCell, toDateStr, todayStr } from '../lib/format'
+import { stagger } from '../lib/stagger'
 
 type Props = {
     monthDate: Date
@@ -25,25 +26,26 @@ export default function CalendarGrid({ monthDate, totals, selected, onSelect }: 
                 {HEADERS.map((h, i) => <div key={i}>{h}</div>)}
             </div>
             <div className="grid grid-cols-7 gap-1">
-                {days.map((d) => {
+                {days.map((d, idx) => {
                     if (!isSameMonth(d, monthDate)) return <div key={d.toISOString()} />
                     const key = toDateStr(d)
                     const total = totals[key]
                     const isSel = key === selected
                     const ratio = total && max ? total / max : 0
                     const dark = !isSel && ratio > 0.6
+                    const heat = !isSel && total ? { backgroundColor: `rgba(99,102,241,${0.1 + ratio * 0.65})` } : {}
 
                     return (
                         <button
                             key={key}
                             onClick={() => onSelect(key)}
-                            style={!isSel && total ? { backgroundColor: `rgba(99,102,241,${0.1 + ratio * 0.65})` } : undefined}
-                            className={`flex h-16 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm transition active:scale-95 ${isSel ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/40' : dark ? 'text-white' : 'text-slate-800'
+                            style={{ ...heat, ...stagger(idx) }}
+                            className={`anim-pop flex h-16 flex-col items-center justify-center gap-0.5 rounded-2xl text-sm transition active:scale-95 ${isSel ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/40' : dark ? 'text-white' : 'text-slate-800'
                                 } ${key === today && !isSel ? 'ring-2 ring-indigo-500' : ''}`}
                         >
                             <span className="font-semibold">{format(d, 'd')}</span>
                             <span
-                                className={`text-[10px] font-medium leading-none ${isSel ? 'text-indigo-100' : dark ? 'text-white/90' : 'text-slate-500'
+                                className={`text-[10px] leading-none font-medium ${isSel ? 'text-indigo-100' : dark ? 'text-white/90' : 'text-slate-500'
                                     }`}
                             >
                                 {total ? formatCell(total) : '·'}

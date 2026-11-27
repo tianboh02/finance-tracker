@@ -65,7 +65,7 @@ export default function Calendar() {
                         </h2>
                         <button
                             onClick={() => openSheet(undefined, day)}
-                            className="rounded-full bg-slate-900 px-3 py-1 text-sm text-white"
+                            className="rounded-full bg-indigo-600 px-3 py-1 text-sm text-white"
                         >
                             + Add
                         </button>
