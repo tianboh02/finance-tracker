@@ -1,7 +1,7 @@
-import { formatMoney } from '../lib/format'
+import { formatCurrency, HOME_CURRENCY } from '../lib/format'
 import { categoryColor, categoryIcon, type Transaction } from '../types'
 
-export default function CategoryBreakdown({ items }: { items: Transaction[] }) {
+export default function CategoryBreakdown({ items, currency = HOME_CURRENCY }: { items: Transaction[]; currency?: string }) {
     const total = items.reduce((s, t) => s + t.amount, 0)
     if (!total) return null
 
@@ -10,12 +10,14 @@ export default function CategoryBreakdown({ items }: { items: Transaction[] }) {
     const rows = [...by.entries()].sort((a, b) => b[1] - a[1])
 
     return (
-        <section className="rounded-3xl bg-card p-4 shadow-sm">
+        <section className="bg-card rounded-2xl p-4">
             <h2 className="mb-3 text-sm font-semibold text-slate-500">Where it went</h2>
-            <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-slate-100">
-                {rows.map(([c, v]) => (
-                    <div key={c} style={{ width: `${(v / total) * 100}%`, background: categoryColor(c) }} />
-                ))}
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                <div className="anim-reveal flex h-full gap-0.5">
+                    {rows.map(([c, v]) => (
+                        <div key={c} style={{ width: `${(v / total) * 100}%`, background: categoryColor(c) }} />
+                    ))}
+                </div>
             </div>
             <ul className="mt-4 space-y-3">
                 {rows.map(([c, v]) => (
@@ -28,7 +30,7 @@ export default function CategoryBreakdown({ items }: { items: Transaction[] }) {
                         </span>
                         <span className="flex-1 font-medium text-slate-700">{c}</span>
                         <span className="text-slate-400">{Math.round((v / total) * 100)}%</span>
-                        <span className="w-24 text-right font-semibold tabular-nums">{formatMoney(v)}</span>
+                        <span className="min-w-20 text-right font-semibold tabular-nums">{formatCurrency(v, currency)}</span>
                     </li>
                 ))}
             </ul>

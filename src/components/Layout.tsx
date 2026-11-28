@@ -1,69 +1,115 @@
-import { useState } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
-import BottomNav from './BottomNav'
-import AddTransaction from './AddTransaction'
+import { useEffect, useState } from 'react'
+import { Link, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
+import { BottomNav, Sidebar } from './Nav'
+import AddTransaction from './AddTransaction'
+import Icon from './Icon'
 import { greeting } from '../lib/greeting'
 import { greetingName } from '../lib/user'
-import { useTheme } from '../lib/theme'
+import { useTravelTrip } from '../lib/useTravelTrip'
 import type { Transaction } from '../types'
 import type { LayoutContext } from '../lib/useLayout'
 
-type Sheet = { open: boolean; tx?: Transaction; date?: string }
+type Sheet = { open: boolean; tx?: Transaction; date?: string; tripId?: string | null }
+
+const pill =
+    'flex h-9 items-center justify-center rounded-full border border-slate-200 bg-[var(--color-card)] text-xs font-medium text-slate-500'
 
 export default function Layout() {
     const { user } = useAuth()
-    const { mode, cycle } = useTheme()
-    const location = useLocation()
+    const { trip: travel, tripId: travelId } = useTravelTrip()
+    const { pathname } = useLocation()
+    const navigate = useNavigate()
     const [sheet, setSheet] = useState<Sheet>({ open: false })
 
-    const openSheet: LayoutContext['openSheet'] = (tx, date) => setSheet({ open: true, tx, date })
+    const urlTripId = matchPath('/trips/:id/*', pathname)?.params.id ?? null
+    const inTrips = pathname.startsWith('/trips')
+    const showAdd = !['/settings', '/trips', '/presets'].includes(pathname)
 
-    const pill =
-        'flex h-9 items-center justify-center rounded-full bg-card text-sm shadow-sm transition active:scale-95'
+    // Travel mode: the first screen of a session opens straight into the trip
+    useEffect(() => {
+        let first = true
+        try {
+            first = !sessionStorage.getItem('launched')
+            sessionStorage.setItem('launched', '1')
+        } catch {
+            // ignore
+        }
+        if (first && travelId && pathname === '/') navigate(`/trips/${travelId}`, { replace: true })
+        // intentionally runs once per app launch
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    // The + button adds to whichever area you're in
+    const openSheet: LayoutContext['openSheet'] = (tx, date) =>
+        setSheet({ open: true, tx, date, tripId: urlTripId })
+
+    const seg = (on: boolean) =>
+        `rounded-full px-3 py-1.5 text-xs font-medium transition ${on ? 'bg-accent-600 text-white' : 'text-slate-500'}`
 
     return (
-        <div className="relative mx-auto flex h-full max-w-md flex-col bg-app">
-            <header className="flex items-center justify-between gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
-                <div className="min-w-0">
-                    <p className="text-xs text-slate-400">{greeting()}</p>
-                    <h1 className="truncate text-xl font-extrabold tracking-tight">{greetingName(user)} 👋</h1>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                    <Link to="/presets" className={`${pill} px-3 text-xs font-medium text-slate-500`}>
-                        ★ Presets
-                    </Link>
-                    <button onClick={cycle} aria-label="Change theme" className={`${pill} w-9`}>
-                        {mode === 'system' ? '🌓' : mode === 'light' ? '☀️' : '🌙'}
+        <div className="flex h-full bg-app">
+            <Sidebar
+                tripId={urlTripId ?? travel?.id ?? null}
+                addLabel={urlTripId ? 'Trip expense' : 'New expense'}
+                onAdd={() => openSheet()}
+            />
+
+            <div className="relative flex min-w-0 flex-1 flex-col">
+                <header className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 lg:px-8 lg:pt-6">
+                    <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <p className="text-xs text-slate-400">{greeting()}</p>
+                            <h1 className="font-display truncate text-xl font-semibold tracking-tight lg:text-2xl">
+                                {greetingName(user)}
+                            </h1>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                            {travel ? (
+                                <div className="flex items-center rounded-full border border-slate-200 bg-[var(--color-card)] p-0.5">
+                                    <Link to="/" className={seg(!inTrips)}>Home</Link>
+                                    <Link to={`/trips/${travel.id}`} className={`${seg(inTrips)} max-w-[8rem] truncate`}>
+                                        {travel.flag} {travel.name}
+                                    </Link>
+                                </div>
+                            ) : (
+                                <Link to="/trips" className={`${pill} gap-1.5 px-3`}>
+                                    <Icon name="globe" className="h-4 w-4" />
+                                    Trips
+                                </Link>
+                            )}
+                            <Link to="/settings" aria-label="Settings" className={`${pill} w-9 lg:hidden`}>
+                                <Icon name="settings" className="h-4 w-4" />
+                            </Link>
+                        </div>
+                    </div>
+                </header>
+
+                <main className="flex-1 overflow-y-auto pb-28 lg:pb-10">
+                    <div key={pathname} className="anim-page mx-auto w-full max-w-5xl lg:px-4">
+                        <Outlet context={{ openSheet } satisfies LayoutContext} />
+                    </div>
+                </main>
+
+                {showAdd && (
+                    <button
+                        onClick={() => openSheet()}
+                        aria-label="Add expense"
+                        className="anim-pop absolute right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] flex h-14 w-14 items-center justify-center rounded-full bg-accent-600 text-white shadow-lg shadow-black/20 transition active:scale-90 lg:hidden"
+                    >
+                        <Icon name="plus" className="h-7 w-7" />
                     </button>
-                    <Link to="/settings" aria-label="Settings" className={`${pill} w-9`}>
-                        ⚙️
-                    </Link>
-                </div>
-            </header>
+                )}
 
-            <main className="flex-1 overflow-y-auto pb-28">
-                <div key={location.pathname} className="anim-page">
-                    <Outlet context={{ openSheet } satisfies LayoutContext} />
-                </div>
-            </main>
-
-            {location.pathname !== '/settings' && (
-                <button
-                    onClick={() => openSheet()}
-                    aria-label="Add transaction"
-                    className="anim-pop absolute right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-3xl text-white shadow-lg shadow-indigo-500/40 transition active:scale-90"
-                >
-                    +
-                </button>
-            )}
-
-            <BottomNav />
+                <BottomNav tripId={urlTripId} travel={travel} />
+            </div>
 
             {sheet.open && (
                 <AddTransaction
                     initial={sheet.tx}
                     defaultDate={sheet.date}
+                    tripId={sheet.tripId ?? undefined}
                     onClose={() => setSheet({ open: false })}
                 />
             )}

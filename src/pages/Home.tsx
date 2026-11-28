@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLayout } from '../lib/useLayout'
 import { listTransactions } from '../api/transactions'
@@ -8,6 +9,7 @@ import AnimatedMoney from '../components/AnimatedMoney'
 import BudgetCard from '../components/BudgetCard'
 import CategoryBreakdown from '../components/CategoryBreakdown'
 import TransactionList from '../components/TransactionList'
+import TravelBanner from '../components/TravelBanner'
 
 export default function Home() {
     const { openSheet } = useLayout()
@@ -36,44 +38,53 @@ export default function Home() {
         if (!spendDays.has(toDateStr(new Date(now.getFullYear(), now.getMonth(), d)))) noSpend++
     }
 
-    const tile = 'rounded-2xl bg-card p-3 shadow-sm'
+    const tile = 'bg-card rounded-xl p-3'
 
     return (
         <div className="space-y-4 p-4">
-            <div className="rise" style={stagger(0)}>
-                <BudgetCard
-                    monthDate={now}
-                    spent={spent}
-                    budget={budgetFor(budgets.data ?? [], from)}
-                    onSave={(n) => saveBudget.mutateAsync(n)}
-                />
-            </div>
+            <TravelBanner />
 
-            <div className="rise grid grid-cols-3 gap-3" style={stagger(1)}>
-                <div className={tile}>
-                    <p className="text-[11px] text-slate-400">Today</p>
-                    <AnimatedMoney value={todaySpent} className="mt-0.5 block text-base font-bold tabular-nums" />
+            <div className="grid gap-4 lg:grid-cols-3">
+                <div className="space-y-4 lg:col-span-2">
+                    <div className="rise" style={stagger(0)}>
+                        <BudgetCard
+                            monthDate={now}
+                            spent={spent}
+                            budget={budgetFor(budgets.data ?? [], from)}
+                            onSave={(n) => saveBudget.mutateAsync(n)}
+                        />
+                    </div>
+
+                    <div className="rise grid grid-cols-3 gap-3" style={stagger(1)}>
+                        <div className={tile}>
+                            <p className="text-[11px] text-slate-400">Today</p>
+                            <AnimatedMoney value={todaySpent} className="mt-0.5 block text-base font-bold tabular-nums" />
+                        </div>
+                        <div className={tile}>
+                            <p className="text-[11px] text-slate-400">Daily avg</p>
+                            <AnimatedMoney value={avg} className="mt-0.5 block text-base font-bold tabular-nums" />
+                        </div>
+                        <div className={tile}>
+                            <p className="text-[11px] text-slate-400">No-spend days</p>
+                            <p className="mt-0.5 text-base font-bold tabular-nums">{noSpend}</p>
+                        </div>
+                    </div>
+
+                    <section className="rise" style={stagger(2)}>
+                        <div className="mb-2 flex items-center justify-between">
+                            <h2 className="text-sm font-semibold text-slate-500">Recent</h2>
+                            <Link to="/presets" className="text-xs font-medium text-accent-700">★ Presets</Link>
+                        </div>
+                        {txs.isLoading && <p className="py-6 text-center text-sm text-slate-400">Loading…</p>}
+                        {txs.error && <p className="text-sm text-rose-600">{(txs.error as Error).message}</p>}
+                        {txs.data && <TransactionList items={list.slice(0, 10)} showDate onSelect={(t) => openSheet(t)} />}
+                    </section>
                 </div>
-                <div className={tile}>
-                    <p className="text-[11px] text-slate-400">Daily avg</p>
-                    <AnimatedMoney value={avg} className="mt-0.5 block text-base font-bold tabular-nums" />
-                </div>
-                <div className={tile}>
-                    <p className="text-[11px] text-slate-400">No-spend days</p>
-                    <p className="mt-0.5 text-base font-bold">🌿 {noSpend}</p>
+
+                <div className="rise" style={stagger(3)}>
+                    <CategoryBreakdown items={list} />
                 </div>
             </div>
-
-            <div className="rise" style={stagger(2)}>
-                <CategoryBreakdown items={list} />
-            </div>
-
-            <section className="rise" style={stagger(3)}>
-                <h2 className="mb-2 text-sm font-semibold text-slate-500">Recent</h2>
-                {txs.isLoading && <p className="py-6 text-center text-sm text-slate-400">Loading…</p>}
-                {txs.error && <p className="text-sm text-rose-600">{(txs.error as Error).message}</p>}
-                {txs.data && <TransactionList items={list.slice(0, 10)} showDate onSelect={(t) => openSheet(t)} />}
-            </section>
         </div>
     )
 }

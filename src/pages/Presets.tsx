@@ -37,7 +37,7 @@ export default function Presets() {
     const suggestions = (usuals.data ?? []).filter((u) => !pinned.has(u.key))
 
     return (
-        <div className="space-y-5 p-4">
+        <div className="space-y-5 p-4 mx-auto max-w-xl">
             <header className="flex items-center gap-3">
                 <button onClick={() => navigate(-1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-card shadow-sm">‹</button>
                 <h1 className="text-xl font-bold">Presets</h1>
@@ -66,7 +66,7 @@ export default function Presets() {
                 </ul>
             </section>
 
-            <form onSubmit={submit} className="space-y-3 rounded-3xl bg-card p-4 shadow-sm">
+            <form onSubmit={submit} className="space-y-3 rounded-2xl bg-card p-4 shadow-sm">
                 <h2 className="text-sm font-semibold text-slate-500">New preset</h2>
                 <input
                     placeholder="Name, e.g. Kopi, Lunch, MRT"
@@ -87,7 +87,7 @@ export default function Presets() {
                             type="button"
                             key={c.name}
                             onClick={() => setCategory(c.name)}
-                            className={`flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium ${category === c.name ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                            className={`flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium ${category === c.name ? 'bg-accent-600 text-white' : 'bg-slate-100 text-slate-600'
                                 }`}
                         >
                             <span className="text-lg">{c.icon}</span>
@@ -99,7 +99,7 @@ export default function Presets() {
                 <button
                     type="submit"
                     disabled={add.isPending}
-                    className="w-full rounded-2xl bg-indigo-600 py-3 font-semibold text-white disabled:opacity-50"
+                    className="w-full rounded-2xl bg-accent-600 py-3 font-semibold text-white disabled:opacity-50"
                 >
                     Add preset
                 </button>
@@ -119,7 +119,7 @@ export default function Presets() {
                                 <span className="text-sm tabular-nums text-slate-500">{formatMoney(u.amount)}</span>
                                 <button
                                     onClick={() => add.mutate({ name: u.name, amount: u.amount, category: u.category, note: u.note })}
-                                    className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700"
+                                    className="rounded-full bg-accent-50 px-3 py-1 text-xs font-semibold text-accent-700"
                                 >
                                     + Pin
                                 </button>

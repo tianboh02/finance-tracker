@@ -1,7 +1,9 @@
-import { formatMoney } from '../lib/format'
+import { formatCurrency, HOME_CURRENCY } from '../lib/format'
 import { useCountUp } from '../lib/useCountUp'
 
-export default function AnimatedMoney({ value, className }: { value: number; className?: string }) {
+type Props = { value: number; currency?: string; className?: string }
+
+export default function AnimatedMoney({ value, currency = HOME_CURRENCY, className }: Props) {
     const v = useCountUp(value)
-    return <span className={className}>{formatMoney(v)}</span>
+    return <span className={className}>{formatCurrency(v, currency)}</span>
 }

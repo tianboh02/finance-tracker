@@ -5,11 +5,12 @@ import { supabase } from '../lib/supabase'
 import { setMode, useTheme, type Mode } from '../lib/theme'
 import { currentName } from '../lib/user'
 import { stagger } from '../lib/stagger'
+import Icon, { type IconName } from '../components/Icon'
 
-const THEMES: { value: Mode; label: string; icon: string }[] = [
-    { value: 'system', label: 'System', icon: '🌓' },
-    { value: 'light', label: 'Light', icon: '☀️' },
-    { value: 'dark', label: 'Dark', icon: '🌙' },
+const THEMES: { value: Mode; label: string; icon: IconName }[] = [
+    { value: 'system', label: 'System', icon: 'monitor' },
+    { value: 'light', label: 'Light', icon: 'sun' },
+    { value: 'dark', label: 'Dark', icon: 'moon' },
 ]
 
 export default function Settings() {
@@ -35,22 +36,23 @@ export default function Settings() {
         setMessage(error ? { ok: false, text: error.message } : { ok: true, text: 'Name updated' })
     }
 
-    const card = 'rise rounded-3xl bg-card p-4 shadow-sm'
+    const card = 'bg-card rise rounded-2xl p-4'
+    const initial = (currentName(user) || user?.email || '?').charAt(0).toUpperCase()
 
     return (
-        <div className="space-y-4 p-4">
-            <div className="flex items-center gap-3">
+        <div className="mx-auto max-w-xl space-y-4 p-4">
+            <div className="rise flex items-center gap-3" style={stagger(0)}>
                 <button
                     onClick={() => navigate('/')}
                     aria-label="Back"
-                    className="flex h-10 w-10 items-center justify-center rounded-full bg-card shadow-sm"
+                    className="bg-card flex h-10 w-10 items-center justify-center rounded-full lg:hidden"
                 >
-                    ‹
+                    <Icon name="back" />
                 </button>
-                <h2 className="text-xl font-bold">Settings</h2>
+                <h2 className="font-display text-2xl font-semibold">Settings</h2>
             </div>
 
-            <form onSubmit={save} className={`${card} space-y-3`} style={stagger(0)}>
+            <form onSubmit={save} className={`${card} space-y-3`} style={stagger(1)}>
                 <h3 className="text-sm font-semibold text-slate-500">Profile</h3>
                 <label className="block text-xs text-slate-400">Display name</label>
                 <input
@@ -58,44 +60,53 @@ export default function Settings() {
                     onChange={(e) => setName(e.target.value)}
                     maxLength={40}
                     placeholder="Your name"
-                    className="w-full rounded-2xl bg-slate-100 px-4 py-3 outline-none"
+                    className="w-full rounded-xl bg-slate-100 px-4 py-3 outline-none"
                 />
                 {message && (
-                    <p className={`text-sm ${message.ok ? 'text-emerald-500' : 'text-rose-500'}`}>{message.text}</p>
+                    <p className={`text-sm ${message.ok ? 'text-accent-700' : 'text-rose-600'}`}>{message.text}</p>
                 )}
                 <button
                     type="submit"
                     disabled={saving || unchanged}
-                    className="w-full rounded-2xl bg-indigo-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-40"
+                    className="w-full rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-40"
                 >
                     {saving ? 'Saving…' : 'Save name'}
                 </button>
             </form>
 
-            <section className={card} style={stagger(1)}>
+            <section className={card} style={stagger(2)}>
                 <h3 className="mb-3 text-sm font-semibold text-slate-500">Appearance</h3>
                 <div className="grid grid-cols-3 gap-2">
                     {THEMES.map((t) => (
                         <button
                             key={t.value}
                             onClick={() => setMode(t.value)}
-                            className={`flex flex-col items-center gap-1 rounded-2xl py-3 text-xs font-medium transition active:scale-95 ${mode === t.value ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                            className={`flex flex-col items-center gap-1.5 rounded-xl py-3 text-xs font-medium transition active:scale-95 ${mode === t.value ? 'bg-accent-600 text-white' : 'bg-slate-100 text-slate-600'
                                 }`}
                         >
-                            <span className="text-xl">{t.icon}</span>
+                            <Icon name={t.icon} />
                             {t.label}
                         </button>
                     ))}
                 </div>
             </section>
 
-            <section className={card} style={stagger(2)}>
-                <h3 className="mb-1 text-sm font-semibold text-slate-500">Account</h3>
-                <p className="mb-3 truncate text-sm text-slate-400">{user?.email}</p>
+            <section className={card} style={stagger(3)}>
+                <h3 className="mb-3 text-sm font-semibold text-slate-500">Account</h3>
+                <div className="mb-4 flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-100 font-semibold text-accent-700">
+                        {initial}
+                    </div>
+                    <div className="min-w-0">
+                        <p className="truncate font-medium">{currentName(user) || 'Account'}</p>
+                        <p className="truncate text-sm text-slate-500">{user?.email}</p>
+                    </div>
+                </div>
                 <button
                     onClick={signOut}
-                    className="w-full rounded-2xl border border-rose-300 py-3 font-semibold text-rose-500 transition active:scale-[0.98]"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-100 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 active:scale-[0.98]"
                 >
+                    <Icon name="logout" className="h-4 w-4" />
                     Sign out
                 </button>
             </section>

@@ -1,11 +1,11 @@
 import { NavLink } from 'react-router-dom'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
-    `flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[11px] font-medium transition ${isActive ? 'text-indigo-600' : 'text-slate-400'
+    `flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[11px] font-medium transition ${isActive ? 'text-accent-600' : 'text-slate-400'
     }`
 
 const icon = (active: boolean) =>
-    `flex h-8 w-14 items-center justify-center rounded-full text-lg transition ${active ? 'bg-indigo-100' : ''
+    `flex h-8 w-14 items-center justify-center rounded-full text-lg transition ${active ? 'bg-accent-100' : ''
     }`
 
 export default function BottomNav() {

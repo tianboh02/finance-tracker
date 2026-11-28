@@ -9,6 +9,8 @@ import { formatMoney, monthEnd, monthStart, todayStr } from '../lib/format'
 import MonthPicker from '../components/MonthPicker'
 import CalendarGrid from '../components/CalendarGrid'
 import TransactionList from '../components/TransactionList'
+import { stagger } from '../lib/stagger'
+import AnimatedMoney from '../components/AnimatedMoney'
 
 export default function Calendar() {
     const [params, setParams] = useSearchParams()
@@ -42,30 +44,36 @@ export default function Calendar() {
     }
 
     return (
-        <div className="space-y-4 p-4">
-            <MonthPicker value={monthDate} onChange={goTo} />
+        <div className="space-y-4 p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6 lg:space-y-0">
+            <div className="space-y-4">
+                <div className="rise" style={stagger(0)}>
+                    <MonthPicker value={monthDate} onChange={goTo} />
+                </div>
 
-            <div className="flex justify-between rounded-2xl bg-card px-4 py-3 text-sm shadow-sm">
-                <span>Spent <b>{formatMoney(monthTotal)}</b></span>
-                {budget && (
-                    <span className={budget.amount - monthTotal < 0 ? 'text-red-600' : 'text-emerald-600'}>
-                        {budget.amount - monthTotal < 0 ? 'Over by ' : 'Left '}
-                        <b>{formatMoney(Math.abs(budget.amount - monthTotal))}</b>
-                    </span>
-                )}
+                <div className="bg-card rise flex justify-between rounded-xl px-4 py-3 text-sm" style={stagger(1)}>
+                    <span>Spent <AnimatedMoney value={monthTotal} className="font-semibold" /></span>
+                    {budget && (
+                        <span className={budget.amount - monthTotal < 0 ? 'text-rose-600' : 'text-accent-700'}>
+                            {budget.amount - monthTotal < 0 ? 'Over by ' : 'Left '}
+                            <AnimatedMoney value={Math.abs(budget.amount - monthTotal)} className="font-semibold" />
+                        </span>
+                    )}
+                </div>
+
+                <div className="rise" style={stagger(2)}>
+                    <CalendarGrid monthDate={monthDate} totals={totals} selected={day} onSelect={setSelected} />
+                </div>
             </div>
 
-            <CalendarGrid monthDate={monthDate} totals={totals} selected={day} onSelect={setSelected} />
-
             {day && (
-                <section className="space-y-2">
+                <section className="rise space-y-2 lg:sticky lg:top-4" style={stagger(3)}>
                     <div className="flex items-center justify-between">
                         <h2 className="font-medium">
                             {format(parseISO(day), 'EEEE d MMM')} · {formatMoney(totals[day] ?? 0)}
                         </h2>
                         <button
                             onClick={() => openSheet(undefined, day)}
-                            className="rounded-full bg-indigo-600 px-3 py-1 text-sm text-white"
+                            className="rounded-full bg-accent-600 px-3 py-1 text-sm font-medium text-white"
                         >
                             + Add
                         </button>
