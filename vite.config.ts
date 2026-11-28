@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-const REPO = 'finance-tracker' // <-- your GitHub repo name
+const REPO = 'monovra' // <-- your GitHub repo name
 
 export default defineConfig({
   base: process.env.NODE_ENV === 'production' ? `/${REPO}/` : '/',
@@ -13,13 +13,14 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Finance Tracker',
-        short_name: 'Finance',
+        name: 'Monovra',
+        short_name: 'Monovra',
+        description: 'Money Outflow, Value & Record Analytics',
+        theme_color: '#165756',
+        background_color: '#165756',
         display: 'standalone',
         start_url: `/${REPO}/`,
         scope: `/${REPO}/`,
-        background_color: '#ffffff',
-        theme_color: '#0f172a',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

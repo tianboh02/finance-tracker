@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Monovra app icon">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#165756" />
+      <stop offset="100%" stop-color="#114d4d" />
+    </linearGradient>
+    <linearGradient id="left-bar-grad" x1="20%" y1="100%" x2="80%" y2="0%">
+      <stop offset="0%" stop-color="#1d6866" />
+      <stop offset="55%" stop-color="#2c7c78" />
+      <stop offset="100%" stop-color="#499e97" />
+    </linearGradient>
+    <linearGradient id="right-bar-grad" x1="15%" y1="100%" x2="85%" y2="0%">
+      <stop offset="0%" stop-color="#226f6c" />
+      <stop offset="50%" stop-color="#358b85" />
+      <stop offset="100%" stop-color="#52aca4" />
+    </linearGradient>
+  </defs>
+
+  
+  <rect x="0" y="0" width="1024" height="1024" rx="204" fill="url(#bg-grad)" />
+
+  
+  <g>
+    
+    <line x1="242" y1="578" x2="371" y2="394" stroke="url(#left-bar-grad)" stroke-width="84" stroke-linecap="round" />
+
+    
+    <path d="M 415 653
+         L 687 264
+         L 614 256
+         C 599 254 594 235 607 227
+         L 794 172
+         C 806 168 818 179 815 192
+         L 798 378
+         C 796 393 777 397 768 385
+         L 763 316
+         L 490 705
+         Z" fill="url(#right-bar-grad)" />
+
+    
+    <path d="M 288 818
+         L 414 818
+         C 424 818 432 813 438 805
+         L 494 725
+         C 498 719 496 711 490 707
+         L 422 659
+         C 416 655 408 656 404 662
+         L 336 766
+         C 324 785 308 818 288 818
+         Z" fill="#f0f5ed" />
+
+    
+    <circle cx="288" cy="726" r="68" fill="none" stroke="#f0f5ed" stroke-width="48" />
+  </g>
+</svg>

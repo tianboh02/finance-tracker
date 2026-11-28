@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
 import { stagger } from '../lib/stagger'
 import Icon from '../components/Icon'
+import Logo from '../components/Logo'
 import LoginShowcase, { FeatureGrid } from '../components/LoginShowcase'
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string
@@ -53,8 +54,7 @@ const PERKS = [
     'Light and dark mode, on phone and desktop',
 ]
 
-const FOOT = ['Works on phone and desktop', 'Light and dark mode', 'Private to your account']
-
+const FOOT = ['Money Outflow, Value & Record Analytics', 'Light and dark mode', 'Private to your account']
 export default function Login() {
     const { user, loading } = useAuth()
     const btnRef = useRef<HTMLDivElement>(null)
@@ -150,10 +150,8 @@ export default function Login() {
                         className="rise flex items-center justify-center gap-2.5 lg:justify-start lg:gap-3"
                         style={stagger(0)}
                     >
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-[#17372f] md:h-10 md:w-10 lg:h-11 lg:w-11">
-                            <Icon name="chart" />
-                        </div>
-                        <span className="font-display text-lg font-semibold md:text-xl">Finance Tracker</span>
+                        <Logo className="h-9 w-9 rounded-[22%] md:h-10 md:w-10 lg:h-11 lg:w-11" />
+                        <span className="font-display text-lg font-semibold md:text-xl">Monovra</span>
                     </div>
 
                     <div className="mt-5 flex flex-col gap-5 sm:mt-6 sm:gap-6 lg:mt-0 lg:flex-1 lg:justify-center lg:gap-9 lg:py-10 [@media(max-height:700px)]:mt-3.5 [@media(max-height:700px)]:gap-3.5">

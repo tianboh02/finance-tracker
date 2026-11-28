@@ -4,6 +4,7 @@ import Icon, { type IconName } from './Icon'
 import { getTrip } from '../api/trips'
 import { setMode, useTheme, type Mode } from '../lib/theme'
 import type { Trip } from '../types'
+import Logo from './Logo'
 
 type Item = { to: string; label: string; icon: IconName; end?: boolean }
 
@@ -67,10 +68,8 @@ export function Sidebar({ tripId, addLabel, onAdd }: SidebarProps) {
     return (
         <aside className="hidden h-full w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-[var(--color-card)] px-4 py-6 lg:flex">
             <div className="flex items-center gap-2.5 px-1">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-600 text-white">
-                    <Icon name="chart" className="h-5 w-5" />
-                </div>
-                <span className="font-display text-lg font-semibold">Finance Tracker</span>
+                <Logo className="h-9 w-9 rounded-[22%]" />
+                <span className="font-display text-lg font-semibold">Monovra</span>
             </div>
 
             <button
