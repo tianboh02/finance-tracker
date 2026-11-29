@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { addSettlement } from '../api/groups'
 import { currencySymbol, formatCurrency, todayStr } from '../lib/format'
-import type { Transfer } from '../lib/split'
+import { fromCents, toCents, validateAmount, validateDate, type Transfer } from '../lib/split'
 import type { Group } from '../types'
 import Sheet from './Sheet'
 
@@ -10,33 +10,40 @@ type Props = { group: Group; transfer: Transfer; fromName: string; toName: strin
 
 export default function SettleSheet({ group, transfer, fromName, toName, onClose }: Props) {
     const qc = useQueryClient()
-    const [amount, setAmount] = useState(String(transfer.amount))
+    const [amount, setAmount] = useState(transfer.amount.toFixed(2))
     const [date, setDate] = useState(todayStr())
     const [error, setError] = useState('')
 
     const money = (n: number) => formatCurrency(n, group.currency)
-    const n = parseFloat(amount)
-    const remaining = n > 0 && n < transfer.amount ? Math.round((transfer.amount - n) * 100) / 100 : 0
+    const owed = toCents(transfer.amount)
+    const a = validateAmount(amount)
+    const remaining = a.ok && a.cents < owed ? owed - a.cents : 0
 
+    const refresh = () => qc.invalidateQueries({ queryKey: ['g', group.id] })
     const save = useMutation({
         mutationFn: addSettlement,
         onSuccess: () => {
-            qc.invalidateQueries({ queryKey: ['g', group.id] })
+            refresh()
             onClose()
         },
-        onError: (e: Error) => setError(e.message),
+        onError: (e: Error) => {
+            setError(e.message)
+            refresh() // the balances may have changed since this screen opened
+        },
     })
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!(n > 0)) return setError('Enter an amount above 0')
-        if (n > transfer.amount + 0.001) return setError(`That is more than the ${money(transfer.amount)} owed`)
+        if (!a.ok) return setError(a.error)
+        if (a.cents > owed) return setError(`That is more than the ${money(transfer.amount)} owed`)
+        const dateError = validateDate(date, 1)
+        if (dateError) return setError(dateError)
         setError('')
         save.mutate({
             group_id: group.id,
             from_member: transfer.from,
             to_member: transfer.to,
-            amount: Math.round(n * 100) / 100,
+            amount: a.cents / 100,
             date,
         })
     }
@@ -53,15 +60,17 @@ export default function SettleSheet({ group, transfer, fromName, toName, onClose
                 <input
                     autoFocus
                     inputMode="decimal"
+                    maxLength={14}
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     className="font-display w-full bg-transparent py-3 pl-2 text-4xl font-semibold tabular-nums outline-none"
                 />
             </div>
-            {remaining > 0 && <p className="text-sm text-slate-500">Still owed afterwards: {money(remaining)}</p>}
+            {remaining > 0 && <p className="text-sm text-slate-500">Still owed afterwards: {money(fromCents(remaining))}</p>}
 
             <input
                 type="date"
+                min="2000-01-01"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full rounded-xl bg-slate-100 px-4 py-3 outline-none"

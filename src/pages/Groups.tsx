@@ -11,12 +11,17 @@ export default function Groups() {
     const q = useQuery({ queryKey: ['groups'], queryFn: listGroups })
     const [creating, setCreating] = useState(false)
     const [code, setCode] = useState('')
+    const [joinError, setJoinError] = useState('')
 
     const join = (e: React.FormEvent) => {
         e.preventDefault()
         // accepts a bare code or a pasted invite link
-        const c = code.trim().split('/').filter(Boolean).pop()
-        if (c) navigate(`/join/${c}`)
+        const raw = code.trim().split(/[?#]/)[0].split('/').filter(Boolean).pop()?.toLowerCase() ?? ''
+        if (!/^[a-f0-9]{12}$/.test(raw)) {
+            return setJoinError("That doesn't look like an invite link or code. Ask for the link again.")
+        }
+        setJoinError('')
+        navigate(`/join/${raw}`)
     }
 
     return (
@@ -71,6 +76,7 @@ export default function Groups() {
                         placeholder="Paste the invite link or code"
                         className="min-w-0 flex-1 rounded-xl bg-slate-100 px-4 py-3 outline-none"
                     />
+                    {joinError && <p className="mt-2 text-sm text-rose-600">{joinError}</p>}
                     <button type="submit" className="rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600">
                         Join
                     </button>

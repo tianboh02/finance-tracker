@@ -7,6 +7,7 @@ import { useHomeCurrency } from '../lib/homeCurrency'
 import { greetingName } from '../lib/user'
 import CurrencyPicker from './CurrencyPicker'
 import Sheet from './Sheet'
+import { MAX_GROUP_NAME, validateName } from '../lib/split'
 
 const input = 'w-full rounded-xl bg-slate-100 px-4 py-3 outline-none'
 const label = 'mb-1 block text-xs font-medium text-slate-500'
@@ -34,8 +35,10 @@ export default function GroupForm({ onClose }: { onClose: () => void }) {
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!name.trim()) return setError('Give the group a name')
-        if (!me.trim()) return setError('Enter your name')
+        const groupError = validateName(name, [], 'Group name', MAX_GROUP_NAME)
+        if (groupError) return setError(groupError)
+        const meError = validateName(me, [], 'Your name')
+        if (meError) return setError(meError)
         setError('')
         create.mutate()
     }

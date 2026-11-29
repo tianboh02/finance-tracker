@@ -1,7 +1,58 @@
+import { toDateStr } from './format'
 import type { GExpense, Settlement } from '../types'
+
+export const MAX_AMOUNT = 1_000_000_000
+export const MAX_NAME = 40
+export const MAX_GROUP_NAME = 60
+export const MAX_NOTE = 200
+export const MAX_MEMBERS = 30
 
 export const toCents = (n: number) => Math.round(n * 100)
 export const fromCents = (c: number) => c / 100
+
+export type Parsed = { ok: true; cents: number } | { ok: false; error: string }
+
+// Strict money input: digits with an optional dot and up to 2 decimals
+export function validateAmount(input: string): Parsed {
+    const s = input.trim()
+    if (s === '') return { ok: false, error: 'Enter an amount' }
+    if (!/^\d+(\.\d+)?$/.test(s)) return { ok: false, error: 'Use digits and a dot, like 12.50' }
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) return { ok: false, error: 'Use at most 2 decimal places' }
+    const cents = Math.round(Number(s) * 100)
+    if (cents <= 0) return { ok: false, error: 'Amount must be above 0' }
+    if (cents > MAX_AMOUNT * 100) return { ok: false, error: 'That amount is too large' }
+    return { ok: true, cents }
+}
+
+// One person's share: blank means 0 (not involved). Returns cents, or null if invalid.
+export function parseShareCents(input: string): number | null {
+    const s = input.trim()
+    if (s === '') return 0
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) return null
+    const c = Math.round(Number(s) * 100)
+    return c > MAX_AMOUNT * 100 ? null : c
+}
+
+export function validateDate(d: string, futureDays = 366): string | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 'Pick a valid date'
+    const t = new Date(`${d}T00:00:00`)
+    if (Number.isNaN(t.getTime()) || toDateStr(t) !== d) return 'Pick a valid date'
+    if (d < '2000-01-01') return 'That date is too far in the past'
+    const max = new Date()
+    max.setDate(max.getDate() + futureDays)
+    if (d > toDateStr(max)) return futureDays <= 1 ? "The date can't be in the future" : 'That date is too far ahead'
+    return null
+}
+
+export function validateName(input: string, existing: string[], label = 'Name', max = MAX_NAME): string | null {
+    const n = input.trim()
+    if (!n) return `${label} can't be empty`
+    if (n.length > max) return `${label} must be ${max} characters or fewer`
+    if (existing.some((e) => e.trim().toLowerCase() === n.toLowerCase())) {
+        return 'Someone in this group already has that name'
+    }
+    return null
+}
 
 // Even split to the cent. Leftover cents go to the first people in the list.
 export function splitEven(amount: number, ids: string[]): Record<string, number> {
@@ -17,6 +68,13 @@ export function splitEven(amount: number, ids: string[]): Record<string, number>
     return out
 }
 
+// True if the shares are an even split (they differ by at most one cent)
+export function isEvenSplit(shares: { share: number }[]): boolean {
+    if (shares.length <= 1) return true
+    const c = shares.map((s) => toCents(s.share))
+    return Math.max(...c) - Math.min(...c) <= 1
+}
+
 // Net position per member in cents: positive = is owed money, negative = owes money
 export function netBalances(memberIds: string[], expenses: GExpense[], settlements: Settlement[]) {
     const net: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 0]))
@@ -27,7 +85,6 @@ export function netBalances(memberIds: string[], expenses: GExpense[], settlemen
         add(e.paid_by, toCents(e.amount))
         for (const s of e.shares) add(s.member_id, -toCents(s.share))
     }
-    // A payment from A to B moves A toward zero and B toward zero
     for (const s of settlements) {
         add(s.from_member, toCents(s.amount))
         add(s.to_member, -toCents(s.amount))

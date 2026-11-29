@@ -8,9 +8,11 @@ import {
     listSettlements, removeMember, renameMember,
 } from '../api/groups'
 import { formatCurrency } from '../lib/format'
-import { fromCents, netBalances, suggestTransfers, type Transfer } from '../lib/split'
+import {
+    fromCents, isEvenSplit, MAX_MEMBERS, netBalances, suggestTransfers, validateName, type Transfer,
+} from '../lib/split'
 import { stagger } from '../lib/stagger'
-import type { GExpense } from '../types'
+import type { GExpense, Member } from '../types'
 import Icon from '../components/Icon'
 import GroupExpenseForm from '../components/GroupExpenseForm'
 import SettleSheet from '../components/SettleSheet'
@@ -37,12 +39,25 @@ export default function GroupDetail() {
     const expenses = useQuery({ queryKey: ['g', id, 'expenses'], queryFn: () => listExpenses(id), ...live })
     const settlements = useQuery({ queryKey: ['g', id, 'settlements'], queryFn: () => listSettlements(id), ...live })
 
+    const count = members.data?.length ?? 0
+
+    const openAdd = () => {
+        if (count < 2) {
+            setTab('members')
+            setError('Add at least one more person before logging an expense.')
+            return
+        }
+        setError('')
+        setSheet({ open: true })
+    }
+
     // The "+" button in the layout adds an expense to this group
     useEffect(() => {
-        const open = () => setSheet({ open: true })
+        const open = () => openAdd()
         window.addEventListener('group:add', open)
         return () => window.removeEventListener('group:add', open)
-    }, [])
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [count])
 
     const refresh = () => qc.invalidateQueries({ queryKey: ['g', id] })
     const fail = (e: Error) => setError(e.message)
@@ -54,18 +69,13 @@ export default function GroupDetail() {
     })
     const rename = useMutation({
         mutationFn: ({ mid, name }: { mid: string; name: string }) => renameMember(mid, name),
-        onSuccess: refresh,
+        onSuccess: () => { setError(''); refresh() },
         onError: fail,
     })
     const remove = useMutation({
         mutationFn: removeMember,
         onSuccess: () => { setError(''); refresh() },
-        onError: (e: Error) =>
-            setError(
-                e.message.includes('foreign key')
-                    ? "This person is used in expenses or payments, so they can't be removed."
-                    : e.message
-            ),
+        onError: fail,
     })
     const undo = useMutation({ mutationFn: deleteSettlement, onSuccess: refresh, onError: fail })
     const drop = useMutation({
@@ -118,6 +128,24 @@ export default function GroupDetail() {
         }
     }
 
+    const submitGuest = (e: React.FormEvent) => {
+        e.preventDefault()
+        if (list.length >= MAX_MEMBERS) return setError(`A group can have at most ${MAX_MEMBERS} people`)
+        const err = validateName(guest, list.map((m) => m.name))
+        if (err) return setError(err)
+        setError('')
+        add.mutate(guest.trim())
+    }
+
+    const doRename = (m: Member) => {
+        const n = prompt('Rename', m.name)
+        if (n === null || n.trim() === m.name) return
+        const err = validateName(n, list.filter((x) => x.id !== m.id).map((x) => x.name))
+        if (err) return setError(err)
+        setError('')
+        rename.mutate({ mid: m.id, name: n.trim() })
+    }
+
     const seg = (t: Tab) =>
         `flex-1 rounded-lg py-2 text-sm font-medium transition ${tab === t ? 'bg-accent-600 text-white' : 'text-slate-500'
         }`
@@ -147,6 +175,12 @@ export default function GroupDetail() {
 
             {tab === 'settle' && (
                 <div className="space-y-4">
+                    {list.length < 2 && (
+                        <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-500">
+                            You are the only person here. Add friends in the Members tab to start splitting.
+                        </p>
+                    )}
+
                     <section className={`${card} p-5`} style={stagger(2)}>
                         <p className="text-xs text-slate-400">Your position</p>
                         <p className="font-display mt-1 text-3xl font-semibold tabular-nums">
@@ -224,7 +258,7 @@ export default function GroupDetail() {
                                         </span>
                                         <span className="font-semibold tabular-nums">{money(s.amount)}</span>
                                         <button
-                                            onClick={() => confirm('Undo this payment?') && undo.mutate(s.id)}
+                                            onClick={() => confirm('Undo this payment? The amount will be owed again.') && undo.mutate(s.id)}
                                             aria-label="Undo payment"
                                             className="text-slate-400"
                                         >
@@ -240,10 +274,7 @@ export default function GroupDetail() {
 
             {tab === 'expenses' && (
                 <div className="space-y-3">
-                    <button
-                        onClick={() => setSheet({ open: true })}
-                        className="w-full rounded-xl bg-accent-600 py-3 text-sm font-semibold text-white"
-                    >
+                    <button onClick={openAdd} className="w-full rounded-xl bg-accent-600 py-3 text-sm font-semibold text-white">
                         + Add expense
                     </button>
                     {exps.length === 0 ? (
@@ -259,7 +290,8 @@ export default function GroupDetail() {
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate font-medium">{e.note || 'Expense'}</span>
                                             <span className="block text-xs text-slate-400">
-                                                {nameOf(e.paid_by)} paid · for {forWhom(e)} · {format(parseISO(e.date), 'EEE d MMM')}
+                                                {nameOf(e.paid_by)} paid · for {forWhom(e)}
+                                                {!isEvenSplit(e.shares) && ' · custom split'} · {format(parseISO(e.date), 'EEE d MMM')}
                                             </span>
                                         </span>
                                         <span className="font-semibold tabular-nums">{money(e.amount)}</span>
@@ -288,7 +320,7 @@ export default function GroupDetail() {
                     </section>
 
                     <section className={`${card} p-4`} style={stagger(3)}>
-                        <h3 className="mb-3 text-sm font-semibold text-slate-500">People</h3>
+                        <h3 className="mb-3 text-sm font-semibold text-slate-500">People ({list.length}/{MAX_MEMBERS})</h3>
                         <ul className="divide-y divide-slate-100">
                             {list.map((m) => {
                                 const mine = m.id === me?.id
@@ -299,13 +331,7 @@ export default function GroupDetail() {
                                             {mine ? 'You' : m.user_id ? 'Monovra user' : 'Guest'}
                                         </span>
                                         {(mine || !m.user_id) && (
-                                            <button
-                                                onClick={() => {
-                                                    const n = prompt('Rename', m.name)?.trim()
-                                                    if (n) rename.mutate({ mid: m.id, name: n })
-                                                }}
-                                                className="px-1 text-xs font-medium text-accent-700"
-                                            >
+                                            <button onClick={() => doRename(m)} className="px-1 text-xs font-medium text-accent-700">
                                                 Rename
                                             </button>
                                         )}
@@ -323,15 +349,10 @@ export default function GroupDetail() {
                             })}
                         </ul>
 
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault()
-                                if (guest.trim()) add.mutate(guest.trim())
-                            }}
-                            className="mt-4 flex gap-2"
-                        >
+                        <form onSubmit={submitGuest} className="mt-4 flex gap-2">
                             <input
                                 value={guest}
+                                maxLength={40}
                                 onChange={(e) => setGuest(e.target.value)}
                                 placeholder="Add a friend without the app"
                                 className="min-w-0 flex-1 rounded-xl bg-slate-100 px-4 py-3 text-sm outline-none"

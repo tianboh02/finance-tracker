@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/AuthProvider'
 import { groupPreview, joinGroup } from '../api/groups'
 import { greetingName } from '../lib/user'
+import { validateName } from '../lib/split'
 
 export default function JoinGroup() {
     const { code = '' } = useParams()
@@ -49,7 +50,8 @@ export default function JoinGroup() {
             <form
                 onSubmit={(e) => {
                     e.preventDefault()
-                    if (!name.trim()) return setError('Enter your name')
+                    const nameError = validateName(name, [], 'Your name')
+                    if (nameError) return setError(nameError)
                     setError('')
                     join.mutate()
                 }}
