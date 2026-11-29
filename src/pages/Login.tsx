@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
 import { stagger } from '../lib/stagger'
@@ -56,6 +56,8 @@ const PERKS = [
 
 const FOOT = ['Money Outflow, Value & Record Analytics', 'Light and dark mode', 'Private to your account']
 export default function Login() {
+    const location = useLocation()
+    const from = (location.state as { from?: string } | null)?.from ?? '/'
     const { user, loading } = useAuth()
     const btnRef = useRef<HTMLDivElement>(null)
     const scrollRef = useRef<HTMLDivElement>(null)
@@ -130,8 +132,7 @@ export default function Login() {
         }
     }, [loading, user])
 
-    if (!loading && user) return <Navigate to="/" replace />
-
+    if (!loading && user) return <Navigate to={from} replace />
     return (
         <div ref={scrollRef} onScroll={check} className="h-dvh overflow-y-auto">
             <div

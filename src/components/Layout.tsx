@@ -23,10 +23,11 @@ export default function Layout() {
     const [sheet, setSheet] = useState<Sheet>({ open: false })
 
     const urlTripId = matchPath('/trips/:id/*', pathname)?.params.id ?? null
+    const groupId = matchPath('/groups/:id', pathname)?.params.id ?? null
     const inTrips = pathname.startsWith('/trips')
-    const showAdd = !['/settings', '/trips', '/presets'].includes(pathname)
-
+    const showAdd = !['/settings', '/trips', '/presets', '/groups'].includes(pathname) && !pathname.startsWith('/join')
     // Travel mode: the first screen of a session opens straight into the trip
+
     useEffect(() => {
         let first = true
         try {
@@ -42,7 +43,9 @@ export default function Layout() {
 
     // The + button adds to whichever area you're in
     const openSheet: LayoutContext['openSheet'] = (tx, date) =>
-        setSheet({ open: true, tx, date, tripId: urlTripId })
+        groupId
+            ? window.dispatchEvent(new Event('group:add'))
+            : setSheet({ open: true, tx, date, tripId: urlTripId })
 
     const seg = (on: boolean) =>
         `rounded-full px-3 py-1.5 text-xs font-medium transition ${on ? 'bg-accent-600 text-white' : 'text-slate-500'}`
@@ -51,7 +54,7 @@ export default function Layout() {
         <div className="flex h-full bg-app">
             <Sidebar
                 tripId={urlTripId ?? travel?.id ?? null}
-                addLabel={urlTripId ? 'Trip expense' : 'New expense'}
+                addLabel={groupId ? 'Group expense' : urlTripId ? 'Trip expense' : 'New expense'}
                 onAdd={() => openSheet()}
             />
 

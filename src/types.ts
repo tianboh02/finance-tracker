@@ -104,3 +104,40 @@ export const currencyName = (code: string) => {
         return code
     }
 }
+
+
+export type Group = {
+    id: string
+    name: string
+    currency: string
+    invite_code: string
+    created_by: string
+    members: number
+}
+export type Member = { id: string; user_id: string | null; name: string }
+export type GShare = { member_id: string; share: number }
+export type GExpense = {
+    id: string
+    paid_by: string
+    amount: number
+    note: string | null
+    date: string
+    shares: GShare[]
+}
+export type Settlement = { id: string; from_member: string; to_member: string; amount: number; date: string }
+export type GroupExpenseInput = {
+    id?: string
+    group_id: string
+    paid_by: string
+    amount: number
+    note: string | null
+    date: string
+    shares: Record<string, number>
+}
+export type Preview = {
+    id: string
+    name: string
+    currency: string
+    member: boolean
+    guests: { id: string; name: string }[]
+}

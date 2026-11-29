@@ -16,6 +16,9 @@ import TripExpenses from './pages/TripExpenses'
 import TripPlans from './pages/TripPlans'
 import { HomeCurrencyProvider } from './lib/homeCurrency'
 import CurrencyGate from './components/CurrencyGate'
+import Groups from './pages/Groups'
+import GroupDetail from './pages/GroupDetail'
+import JoinGroup from './pages/JoinGroup'
 
 export default function App() {
   return (
@@ -45,6 +48,9 @@ export default function App() {
                   <Route path="expenses" element={<TripExpenses />} />
                   <Route path="plans" element={<TripPlans />} />
                 </Route>
+                <Route path="/groups" element={<Groups />} />
+                <Route path="/groups/:id" element={<GroupDetail />} />
+                <Route path="/join/:code" element={<JoinGroup />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

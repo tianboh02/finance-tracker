@@ -15,6 +15,7 @@ const personalItems = (travel: Trip | null): Item[] => [
     travel
         ? { to: `/trips/${travel.id}`, label: 'Trip', icon: 'globe' }
         : { to: '/trips', label: 'Trips', icon: 'globe' },
+    { to: '/groups', label: 'Groups', icon: 'users' },
 ]
 
 const tripItems = (id: string): Item[] => [
@@ -86,6 +87,7 @@ export function Sidebar({ tripId, addLabel, onAdd }: SidebarProps) {
                 <NavLink to="/calendar" className={link}><Icon name="calendar" className="h-[18px] w-[18px]" />Calendar</NavLink>
                 <NavLink to="/history" className={link}><Icon name="chart" className="h-[18px] w-[18px]" />History</NavLink>
                 <NavLink to="/presets" className={link}><Icon name="star" className="h-[18px] w-[18px]" />Presets</NavLink>
+                <NavLink to="/groups" className={link}><Icon name="users" className="h-[18px] w-[18px]" />Groups</NavLink>
             </nav>
 
             <p className={heading}>Travel</p>

@@ -1,0 +1,63 @@
+import type { GExpense, Settlement } from '../types'
+
+export const toCents = (n: number) => Math.round(n * 100)
+export const fromCents = (c: number) => c / 100
+
+// Even split to the cent. Leftover cents go to the first people in the list.
+export function splitEven(amount: number, ids: string[]): Record<string, number> {
+    const out: Record<string, number> = {}
+    if (ids.length === 0) return out
+    const total = toCents(amount)
+    const base = Math.floor(total / ids.length)
+    let extra = total - base * ids.length
+    for (const id of ids) {
+        out[id] = fromCents(base + (extra > 0 ? 1 : 0))
+        if (extra > 0) extra--
+    }
+    return out
+}
+
+// Net position per member in cents: positive = is owed money, negative = owes money
+export function netBalances(memberIds: string[], expenses: GExpense[], settlements: Settlement[]) {
+    const net: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 0]))
+    const add = (id: string, c: number) => {
+        net[id] = (net[id] ?? 0) + c
+    }
+    for (const e of expenses) {
+        add(e.paid_by, toCents(e.amount))
+        for (const s of e.shares) add(s.member_id, -toCents(s.share))
+    }
+    // A payment from A to B moves A toward zero and B toward zero
+    for (const s of settlements) {
+        add(s.from_member, toCents(s.amount))
+        add(s.to_member, -toCents(s.amount))
+    }
+    return net
+}
+
+export type Transfer = { from: string; to: string; amount: number }
+
+// Fewest transfers that settle everyone
+export function suggestTransfers(net: Record<string, number>): Transfer[] {
+    const debtors = Object.entries(net)
+        .filter(([, c]) => c < 0)
+        .map(([id, c]) => ({ id, c: -c }))
+        .sort((a, b) => b.c - a.c)
+    const creditors = Object.entries(net)
+        .filter(([, c]) => c > 0)
+        .map(([id, c]) => ({ id, c }))
+        .sort((a, b) => b.c - a.c)
+
+    const out: Transfer[] = []
+    let i = 0
+    let j = 0
+    while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].c, creditors[j].c)
+        out.push({ from: debtors[i].id, to: creditors[j].id, amount: fromCents(pay) })
+        debtors[i].c -= pay
+        creditors[j].c -= pay
+        if (debtors[i].c === 0) i++
+        if (creditors[j].c === 0) j++
+    }
+    return out
+}
