@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addPreset, deletePreset, listPresets } from '../api/presets'
 import { suggestedUsuals } from '../api/transactions'
-import { formatMoney } from '../lib/format'
+import { formatMoney, HOME_CURRENCY } from '../lib/format'
 import { CATEGORIES, categoryIcon, usualKey } from '../types'
 
 export default function Presets() {
     const navigate = useNavigate()
     const qc = useQueryClient()
-    const presets = useQuery({ queryKey: ['presets'], queryFn: listPresets })
-    const usuals = useQuery({ queryKey: ['usuals'], queryFn: suggestedUsuals })
+    const presets = useQuery({ queryKey: ['presets', HOME_CURRENCY], queryFn: listPresets })
+    const usuals = useQuery({ queryKey: ['usuals', HOME_CURRENCY], queryFn: suggestedUsuals })
 
     const refresh = () => qc.invalidateQueries({ queryKey: ['presets'] })
     const add = useMutation({ mutationFn: addPreset, onSuccess: refresh })

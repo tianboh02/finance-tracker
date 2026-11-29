@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
 import { listPlans, listTripExpenses } from '../api/trips'
-import { formatCurrency, formatMoney, todayStr } from '../lib/format'
+import { formatCurrency, todayStr } from '../lib/format'
 import { tripInfo } from '../lib/trip'
 import { useTripCtx } from '../lib/useTripCtx'
 import { stagger } from '../lib/stagger'
@@ -33,7 +33,8 @@ export default function TripOverview() {
 
     const bigValue = left === null ? spent : Math.abs(left)
     const bigLabel = left === null ? 'Spent so far' : left < 0 ? 'Over budget by' : 'Budget left'
-    const home = (n: number) => (trip.rate ? `≈ ${formatMoney(n / trip.rate)}` : null)
+    const home = (n: number) =>
+        trip.rate ? `≈ ${formatCurrency(n / trip.rate, trip.home_currency)}` : null
 
     const eyebrow =
         info.status === 'active'

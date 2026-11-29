@@ -5,7 +5,7 @@ type TripRow = Omit<Trip, 'rate' | 'budget'> & { rate: string | number | null; b
 const num = (v: string | number | null) => (v === null ? null : Number(v))
 const toTrip = (r: TripRow): Trip => ({ ...r, rate: num(r.rate), budget: num(r.budget) })
 
-const TRIP_COLS = 'id, name, country, flag, currency, rate, start_date, end_date, budget'
+const TRIP_COLS = 'id, name, country, flag, currency, home_currency, rate, start_date, end_date, budget'
 
 export async function listTrips(): Promise<Trip[]> {
     const { data, error } = await supabase

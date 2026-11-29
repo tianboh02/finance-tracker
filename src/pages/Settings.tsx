@@ -6,6 +6,10 @@ import { setMode, useTheme, type Mode } from '../lib/theme'
 import { currentName } from '../lib/user'
 import { stagger } from '../lib/stagger'
 import Icon, { type IconName } from '../components/Icon'
+import CurrencyPicker from '../components/CurrencyPicker'
+import { useHomeCurrency } from '../lib/homeCurrency'
+import { currencyName } from '../types'
+import SwitchCurrency from '../components/SwitchCurrency'
 
 const THEMES: { value: Mode; label: string; icon: IconName }[] = [
     { value: 'system', label: 'System', icon: 'monitor' },
@@ -38,6 +42,11 @@ export default function Settings() {
 
     const card = 'bg-card rise rounded-2xl p-4'
     const initial = (currentName(user) || user?.email || '?').charAt(0).toUpperCase()
+
+    const { code: homeCode } = useHomeCurrency()
+    const [switchTo, setSwitchTo] = useState<string | null>(null)
+
+
 
     return (
         <div className="mx-auto max-w-xl space-y-4 p-4">
@@ -75,6 +84,15 @@ export default function Settings() {
             </form>
 
             <section className={card} style={stagger(2)}>
+                <h3 className="mb-1 text-sm font-semibold text-slate-500">Main currency</h3>
+                <p className="mb-3 text-xs text-slate-400">
+                    Used for your budget and everyday spending. Currently {homeCode} · {currencyName(homeCode)}. Entries
+                    you have already logged keep the currency they were logged in.
+                </p>
+                <CurrencyPicker value={homeCode} onChange={(c) => c !== homeCode && setSwitchTo(c)} />
+            </section>
+
+            <section className={card} style={stagger(2)}>
                 <h3 className="mb-3 text-sm font-semibold text-slate-500">Appearance</h3>
                 <div className="grid grid-cols-3 gap-2">
                     {THEMES.map((t) => (
@@ -110,6 +128,7 @@ export default function Settings() {
                     Sign out
                 </button>
             </section>
+            {switchTo && <SwitchCurrency from={homeCode} to={switchTo} onClose={() => setSwitchTo(null)} />}
         </div>
     )
 }

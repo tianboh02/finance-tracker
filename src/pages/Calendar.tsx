@@ -4,13 +4,13 @@ import { useSearchParams } from 'react-router-dom'
 import { format, isValid, parseISO, startOfMonth } from 'date-fns'
 import { useLayout } from '../lib/useLayout'
 import { listTransactions } from '../api/transactions'
-import { budgetFor, listBudgets } from '../api/budgets'
-import { formatMoney, monthEnd, monthStart, todayStr } from '../lib/format'
+import { dominantCurrency, listBudgets, monthInfo } from '../api/budgets'
+import { formatCurrency, monthEnd, monthStart, todayStr } from '../lib/format'
+import { stagger } from '../lib/stagger'
+import AnimatedMoney from '../components/AnimatedMoney'
 import MonthPicker from '../components/MonthPicker'
 import CalendarGrid from '../components/CalendarGrid'
 import TransactionList from '../components/TransactionList'
-import { stagger } from '../lib/stagger'
-import AnimatedMoney from '../components/AnimatedMoney'
 
 export default function Calendar() {
     const [params, setParams] = useSearchParams()
@@ -27,14 +27,19 @@ export default function Calendar() {
     const budgets = useQuery({ queryKey: ['budgets'], queryFn: listBudgets })
 
     const list = txs.data ?? []
+    const info = monthInfo(budgets.data ?? [], from, dominantCurrency(list))
+    const cur = info.currency
+    const counted = useMemo(() => list.filter((t) => (t.currency ?? cur) === cur), [list, cur])
+    const excluded = list.length - counted.length
+
     const totals = useMemo(() => {
         const m: Record<string, number> = {}
-        for (const t of list) m[t.date] = (m[t.date] ?? 0) + t.amount
+        for (const t of counted) m[t.date] = (m[t.date] ?? 0) + t.amount
         return m
-    }, [list])
+    }, [counted])
 
-    const monthTotal = list.reduce((s, t) => s + t.amount, 0)
-    const budget = budgetFor(budgets.data ?? [], from)
+    const monthTotal = counted.reduce((s, t) => s + t.amount, 0)
+    const budget = info.budget
     const day = selected && selected >= from && selected <= to ? selected : null
     const dayItems = list.filter((t) => t.date === day)
 
@@ -51,17 +56,24 @@ export default function Calendar() {
                 </div>
 
                 <div className="bg-card rise flex justify-between rounded-xl px-4 py-3 text-sm" style={stagger(1)}>
-                    <span>Spent <AnimatedMoney value={monthTotal} className="font-semibold" /></span>
+                    <span>Spent <AnimatedMoney value={monthTotal} currency={cur} className="font-semibold" /></span>
                     {budget && (
                         <span className={budget.amount - monthTotal < 0 ? 'text-rose-600' : 'text-accent-700'}>
                             {budget.amount - monthTotal < 0 ? 'Over by ' : 'Left '}
-                            <AnimatedMoney value={Math.abs(budget.amount - monthTotal)} className="font-semibold" />
+                            <AnimatedMoney value={Math.abs(budget.amount - monthTotal)} currency={cur} className="font-semibold" />
                         </span>
                     )}
                 </div>
 
+                {excluded > 0 && (
+                    <p className="rounded-xl bg-slate-100 px-4 py-3 text-xs text-slate-500">
+                        {excluded} {excluded === 1 ? 'entry' : 'entries'} in another currency {excluded === 1 ? 'is' : 'are'} not
+                        counted in this month's totals. Open a day to see them.
+                    </p>
+                )}
+
                 <div className="rise" style={stagger(2)}>
-                    <CalendarGrid monthDate={monthDate} totals={totals} selected={day} onSelect={setSelected} />
+                    <CalendarGrid monthDate={monthDate} totals={totals} selected={day} onSelect={setSelected} currency={cur} />
                 </div>
             </div>
 
@@ -69,7 +81,7 @@ export default function Calendar() {
                 <section className="rise space-y-2 lg:sticky lg:top-4" style={stagger(3)}>
                     <div className="flex items-center justify-between">
                         <h2 className="font-medium">
-                            {format(parseISO(day), 'EEEE d MMM')} · {formatMoney(totals[day] ?? 0)}
+                            {format(parseISO(day), 'EEEE d MMM')} · {formatCurrency(totals[day] ?? 0, cur)}
                         </h2>
                         <button
                             onClick={() => openSheet(undefined, day)}
@@ -78,7 +90,7 @@ export default function Calendar() {
                             + Add
                         </button>
                     </div>
-                    <TransactionList items={dayItems} onSelect={(t) => openSheet(t)} />
+                    <TransactionList items={dayItems} countedCurrency={cur} onSelect={(t) => openSheet(t)} />
                 </section>
             )}
         </div>

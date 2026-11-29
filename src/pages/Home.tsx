@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLayout } from '../lib/useLayout'
 import { listTransactions } from '../api/transactions'
-import { budgetFor, listBudgets, setBudget } from '../api/budgets'
-import { monthEnd, monthStart, toDateStr, todayStr } from '../lib/format'
+import { listBudgets, monthInfo, setBudget } from '../api/budgets'
+import { HOME_CURRENCY, monthEnd, monthStart, toDateStr, todayStr } from '../lib/format'
 import { stagger } from '../lib/stagger'
 import AnimatedMoney from '../components/AnimatedMoney'
 import BudgetCard from '../components/BudgetCard'
@@ -22,17 +22,21 @@ export default function Home() {
     const txs = useQuery({ queryKey: ['transactions', from, to], queryFn: () => listTransactions(from, to) })
     const budgets = useQuery({ queryKey: ['budgets'], queryFn: listBudgets })
     const saveBudget = useMutation({
-        mutationFn: (n: number) => setBudget(from, n),
+        mutationFn: (n: number) => setBudget(from, n, HOME_CURRENCY),
         onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets'] }),
     })
 
     const list = txs.data ?? []
-    const spent = list.reduce((s, t) => s + t.amount, 0)
-    const todaySpent = list.filter((t) => t.date === todayStr()).reduce((s, t) => s + t.amount, 0)
+    const info = monthInfo(budgets.data ?? [], from)
+    const counted = list.filter((t) => (t.currency ?? info.currency) === info.currency)
+    const excluded = list.length - counted.length
+
+    const spent = counted.reduce((s, t) => s + t.amount, 0)
+    const todaySpent = counted.filter((t) => t.date === todayStr()).reduce((s, t) => s + t.amount, 0)
 
     const dayOfMonth = now.getDate()
     const avg = spent / dayOfMonth
-    const spendDays = new Set(list.map((t) => t.date))
+    const spendDays = new Set(counted.map((t) => t.date))
     let noSpend = 0
     for (let d = 1; d < dayOfMonth; d++) {
         if (!spendDays.has(toDateStr(new Date(now.getFullYear(), now.getMonth(), d)))) noSpend++
@@ -50,10 +54,17 @@ export default function Home() {
                         <BudgetCard
                             monthDate={now}
                             spent={spent}
-                            budget={budgetFor(budgets.data ?? [], from)}
+                            budget={info.budget}
                             onSave={(n) => saveBudget.mutateAsync(n)}
                         />
                     </div>
+
+                    {excluded > 0 && (
+                        <p className="rise rounded-xl bg-slate-100 px-4 py-3 text-xs text-slate-500" style={stagger(1)}>
+                            {excluded} {excluded === 1 ? 'entry' : 'entries'} this month {excluded === 1 ? 'is' : 'are'} in
+                            another currency and not counted in these totals. They are still listed below.
+                        </p>
+                    )}
 
                     <div className="rise grid grid-cols-3 gap-3" style={stagger(1)}>
                         <div className={tile}>
@@ -77,12 +88,19 @@ export default function Home() {
                         </div>
                         {txs.isLoading && <p className="py-6 text-center text-sm text-slate-400">Loading…</p>}
                         {txs.error && <p className="text-sm text-rose-600">{(txs.error as Error).message}</p>}
-                        {txs.data && <TransactionList items={list.slice(0, 10)} showDate onSelect={(t) => openSheet(t)} />}
+                        {txs.data && (
+                            <TransactionList
+                                items={list.slice(0, 10)}
+                                countedCurrency={info.currency}
+                                showDate
+                                onSelect={(t) => openSheet(t)}
+                            />
+                        )}
                     </section>
                 </div>
 
                 <div className="rise" style={stagger(3)}>
-                    <CategoryBreakdown items={list} />
+                    <CategoryBreakdown items={counted} currency={info.currency} />
                 </div>
             </div>
         </div>

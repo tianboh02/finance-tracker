@@ -6,13 +6,14 @@ type Props = {
     monthDate: Date
     totals: Record<string, number>
     selected: string | null
+    currency: string
     onSelect: (date: string) => void
 }
 
 const WEEK_STARTS_ON = 1
 const HEADERS = WEEK_STARTS_ON === 1 ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
-export default function CalendarGrid({ monthDate, totals, selected, onSelect }: Props) {
+export default function CalendarGrid({ monthDate, totals, selected, currency, onSelect }: Props) {
     const days = eachDayOfInterval({
         start: startOfWeek(startOfMonth(monthDate), { weekStartsOn: WEEK_STARTS_ON }),
         end: endOfWeek(endOfMonth(monthDate), { weekStartsOn: WEEK_STARTS_ON }),
@@ -48,7 +49,7 @@ export default function CalendarGrid({ monthDate, totals, selected, onSelect }: 
                                 className={`text-[10px] leading-none font-medium ${isSel ? 'text-white/80' : strong ? 'text-white/90' : 'text-slate-500'
                                     }`}
                             >
-                                {total ? formatCell(total) : '·'}
+                                {total ? formatCell(total, currency) : '·'}
                             </span>
                         </button>
                     )

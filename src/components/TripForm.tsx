@@ -2,19 +2,25 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { deleteTrip, fetchRate, saveTrip } from '../api/trips'
-import { HOME_CURRENCY, todayStr } from '../lib/format'
+import { todayStr } from '../lib/format'
+import { useHomeCurrency } from '../lib/homeCurrency'
 import { useTravel } from '../lib/travel'
-import { DESTINATIONS, type Trip } from '../types'
+import { COUNTRIES, DESTINATIONS, type Trip } from '../types'
 import Sheet from './Sheet'
 
 const input = 'w-full rounded-xl bg-slate-100 px-4 py-3 outline-none'
 const label = 'mb-1 block text-xs font-medium text-slate-500'
+const OTHER = '__other'
 
 export default function TripForm({ initial, onClose }: { initial?: Trip; onClose: () => void }) {
     const qc = useQueryClient()
     const navigate = useNavigate()
     const { tripId: travelId, setTripId } = useTravel()
+    const { code: home } = useHomeCurrency()
 
+    const knownAtStart = initial ? DESTINATIONS.some(([c]) => c === initial.country) : true
+    const [other, setOther] = useState(!knownAtStart)
+    const [homeCur, setHomeCur] = useState(initial?.home_currency ?? home)
     const [name, setName] = useState(initial?.name ?? '')
     const [country, setCountry] = useState(initial?.country ?? '')
     const [flag, setFlag] = useState(initial?.flag ?? '🌍')
@@ -27,25 +33,31 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
     const [error, setError] = useState('')
 
     const code = currency.trim().toUpperCase()
-    const known = DESTINATIONS.find(([c]) => c.toLowerCase() === country.trim().toLowerCase())
-    const locked = !!known && currency === known[2]
+    const stale = homeCur !== home // trip was made under a different main currency
 
     const pickCountry = (v: string) => {
-        setCountry(v)
-        const d = DESTINATIONS.find(([c]) => c.toLowerCase() === v.trim().toLowerCase())
-        if (d) {
-            setFlag(d[1])
-            setCurrency(d[2])
-            if (!name.trim()) setName(`${d[0]} trip`)
+        if (v === OTHER) {
+            setOther(true)
+            setCountry('')
+            setCurrency('')
+            setFlag('🌍')
+            return
         }
+        const d = DESTINATIONS.find(([c]) => c === v)
+        if (!d) return
+        setOther(false)
+        setCountry(d[0])
+        setFlag(d[1])
+        setCurrency(d[2])
+        if (!name.trim()) setName(`${d[0]} trip`)
     }
 
     const getRate = async () => {
-        if (code.length !== 3) return setError('Enter a 3-letter currency code first')
+        if (code.length !== 3) return setError('Choose a destination or enter a currency code first')
         setFetching(true)
         setError('')
         try {
-            const r = await fetchRate(HOME_CURRENCY, code)
+            const r = await fetchRate(homeCur, code)
             setRate(String(Math.round(r * 10000) / 10000))
         } catch {
             setError("Couldn't fetch the rate. Enter it by hand.")
@@ -80,12 +92,13 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!name.trim() || !country.trim()) return setError('Add a trip name and destination')
+        if (!country.trim()) return setError('Choose a destination')
+        if (!name.trim()) return setError('Add a trip name')
         if (code.length !== 3) return setError('Currency must be a 3-letter code, e.g. JPY')
         if (end < start) return setError('End date is before the start date')
         const b = budget.trim() === '' ? null : parseFloat(budget)
         if (b !== null && !(b >= 0)) return setError('Budget must be a number')
-        const r = rate.trim() === '' || code === HOME_CURRENCY ? null : parseFloat(rate)
+        const r = rate.trim() === '' || code === homeCur ? null : parseFloat(rate)
         if (r !== null && !(r > 0)) return setError('Exchange rate must be above 0')
         setError('')
         save.mutate({
@@ -94,6 +107,7 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
             country: country.trim(),
             flag,
             currency: code,
+            home_currency: homeCur,
             rate: r,
             start_date: start,
             end_date: end,
@@ -105,17 +119,31 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
         <Sheet title={initial ? 'Edit trip' : 'New trip'} onClose={onClose} onSubmit={submit}>
             <div>
                 <label className={label}>Destination</label>
-                <input
-                    list="destinations"
-                    value={country}
+                <select
+                    value={other ? OTHER : country}
                     onChange={(e) => pickCountry(e.target.value)}
-                    placeholder="e.g. Japan"
                     className={input}
-                />
-                <datalist id="destinations">
-                    {DESTINATIONS.map(([c]) => <option key={c} value={c} />)}
-                </datalist>
+                >
+                    <option value="" disabled>Choose a country…</option>
+                    {COUNTRIES.map(([c, f, cur]) => (
+                        <option key={c} value={c}>{f} {c} · {cur}</option>
+                    ))}
+                    <option value={OTHER}>🌍 Other (enter manually)</option>
+                </select>
             </div>
+
+            {other && (
+                <div className="grid grid-cols-[1fr_6rem] gap-3">
+                    <div>
+                        <label className={label}>Country or region</label>
+                        <input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="e.g. Bhutan" className={input} />
+                    </div>
+                    <div>
+                        <label className={label}>Flag</label>
+                        <input value={flag} onChange={(e) => setFlag(e.target.value)} className={`${input} text-center`} />
+                    </div>
+                </div>
+            )}
 
             <div>
                 <label className={label}>Trip name</label>
@@ -136,19 +164,19 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
             <div className="grid grid-cols-2 gap-3">
                 <div>
                     <label className={label}>Currency</label>
-                    {locked ? (
-                        <div className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3">
-                            <span className="font-medium text-slate-700">{currency}</span>
-                            <span className="text-xs text-slate-400">auto</span>
-                        </div>
-                    ) : (
+                    {other ? (
                         <input
                             value={currency}
                             maxLength={3}
                             onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                            placeholder="e.g. JPY"
+                            placeholder="e.g. BTN"
                             className={input}
                         />
+                    ) : (
+                        <div className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3">
+                            <span className="font-medium text-slate-700">{currency || '–'}</span>
+                            <span className="text-xs text-slate-400">auto</span>
+                        </div>
                     )}
                 </div>
                 <div>
@@ -157,11 +185,13 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
                 </div>
             </div>
 
-            {code.length === 3 && code !== HOME_CURRENCY && (
+            {code.length === 3 && code !== homeCur && (
                 <div>
-                    <label className={label}>Exchange rate (optional, shows your home-currency equivalent)</label>
+                    <label className={label}>
+                        Exchange rate (optional, shows your {homeCur} equivalent)
+                    </label>
                     <div className="flex items-center gap-2">
-                        <span className="shrink-0 text-sm text-slate-500">1 {HOME_CURRENCY} =</span>
+                        <span className="shrink-0 text-sm text-slate-500">1 {homeCur} =</span>
                         <input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="0" className={input} />
                         <span className="shrink-0 text-sm text-slate-500">{code}</span>
                     </div>
@@ -171,6 +201,23 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
                 </div>
             )}
 
+            {stale && (
+                <p className="rounded-xl bg-slate-100 p-3 text-xs text-slate-500">
+                    This trip was set up with {homeCur} as your main currency. Your main currency is now {home}.{' '}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setHomeCur(home)
+                            setRate('')
+                        }}
+                        className="font-medium text-accent-700"
+                    >
+                        Switch to {home}
+                    </button>{' '}
+                    (you'll need to re-enter the rate).
+                </p>
+            )}
+
             {error && <p className="text-sm text-rose-600">{error}</p>}
 
             <div className="flex gap-2">
@@ -178,9 +225,7 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
                     <button
                         type="button"
                         disabled={del.isPending}
-                        onClick={() =>
-                            confirm('Delete this trip and all its expenses and plans?') && del.mutate(initial.id)
-                        }
+                        onClick={() => confirm('Delete this trip and all its expenses and plans?') && del.mutate(initial.id)}
                         className="rounded-xl border border-rose-300 px-4 py-3 font-semibold text-rose-600"
                     >
                         Delete

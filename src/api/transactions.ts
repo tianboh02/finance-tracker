@@ -2,18 +2,18 @@ import { supabase } from '../lib/supabase'
 import type { Transaction, TransactionInput } from '../types'
 import { usualKey } from '../types'
 import { differenceInCalendarDays, parseISO, subDays } from 'date-fns'
-import { toDateStr } from '../lib/format'
+import { HOME_CURRENCY, toDateStr } from '../lib/format'
 
 export async function listTransactions(from: string, to: string): Promise<Transaction[]> {
     const { data, error } = await supabase
         .from('transactions')
-        .select('id, amount, category, note, date')
+        .select('id, amount, category, note, date, currency')
         .gte('date', from)
         .lte('date', to)
         .order('date', { ascending: false })
         .order('created_at', { ascending: false })
     if (error) throw error
-    return (data ?? []).map((t) => ({ ...t, amount: Number(t.amount) }))
+    return (data ?? []).map((t) => ({ ...t, amount: Number(t.amount), currency: t.currency as string }))
 }
 
 export async function saveTransaction(t: TransactionInput) {
@@ -29,10 +29,14 @@ export async function deleteTransaction(id: string) {
     if (error) throw error
 }
 
-export async function monthlyTotals(): Promise<{ month: string; total: number }[]> {
-    const { data, error } = await supabase.from('monthly_totals').select('month, total')
+export async function monthlyTotals(): Promise<{ month: string; currency: string; total: number }[]> {
+    const { data, error } = await supabase.from('monthly_totals').select('month, currency, total')
     if (error) throw error
-    return (data ?? []).map((r) => ({ month: r.month, total: Number(r.total) }))
+    return (data ?? []).map((r) => ({
+        month: r.month as string,
+        currency: r.currency as string,
+        total: Number(r.total),
+    }))
 }
 
 export type Suggestion = {
@@ -49,6 +53,7 @@ export async function suggestedUsuals(): Promise<Suggestion[]> {
     const { data, error } = await supabase
         .from('transactions')
         .select('amount, category, note, date, created_at')
+        .eq('currency', HOME_CURRENCY)
         .gte('date', since)
         .order('date', { ascending: false })
         .limit(500)

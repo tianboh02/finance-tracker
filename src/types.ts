@@ -1,6 +1,7 @@
 export type Transaction = {
     id: string
     amount: number
+    currency?: string // set on personal entries; trip expenses use the trip's currency
     category: string
     note: string | null
     date: string // 'YYYY-MM-DD'
@@ -11,6 +12,7 @@ export type TransactionInput = Omit<Transaction, 'id'> & { id?: string }
 export type Budget = {
     month: string // 'YYYY-MM-01'
     amount: number
+    currency: string
 }
 
 export const CATEGORIES = [
@@ -37,6 +39,7 @@ export type TripExpense = Transaction
 
 export type Trip = {
     id: string
+    home_currency: string // the main currency this trip's rate is measured against
     name: string
     country: string
     flag: string
@@ -86,4 +89,18 @@ export const DESTINATIONS: [string, string, string][] = [
     ['Sweden', '🇸🇪', 'SEK'], ['Denmark', '🇩🇰', 'DKK'], ['Finland', '🇫🇮', 'EUR'],
     ['United States', '🇺🇸', 'USD'], ['Canada', '🇨🇦', 'CAD'], ['Mexico', '🇲🇽', 'MXN'],
     ['Brazil', '🇧🇷', 'BRL'], ['Australia', '🇦🇺', 'AUD'], ['New Zealand', '🇳🇿', 'NZD'],
+    ['Singapore', '🇸🇬', 'SGD'], ['Brunei', '🇧🇳', 'BND'], ['Laos', '🇱🇦', 'LAK'],
+    ['Poland', '🇵🇱', 'PLN'], ['Hungary', '🇭🇺', 'HUF'], ['Morocco', '🇲🇦', 'MAD'],
 ]
+
+export const COUNTRIES = [...DESTINATIONS].sort((a, b) => a[0].localeCompare(b[0]))
+
+export const CURRENCIES = [...new Set(DESTINATIONS.map((d) => d[2]))].sort()
+
+export const currencyName = (code: string) => {
+    try {
+        return new Intl.DisplayNames(['en'], { type: 'currency' }).of(code) ?? code
+    } catch {
+        return code
+    }
+}

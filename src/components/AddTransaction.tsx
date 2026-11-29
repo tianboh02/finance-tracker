@@ -26,12 +26,13 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
     const [error, setError] = useState('')
 
     const trip = useQuery({ queryKey: ['trip', tripId], queryFn: () => getTrip(tripId!), enabled: !!tripId })
-    const presets = useQuery({ queryKey: ['presets'], queryFn: listPresets, enabled: !initial && personal })
-    const usuals = useQuery({ queryKey: ['usuals'], queryFn: suggestedUsuals, enabled: !initial && personal })
+    const presets = useQuery({ queryKey: ['presets', HOME_CURRENCY], queryFn: listPresets, enabled: !initial && personal })
+    const usuals = useQuery({ queryKey: ['usuals', HOME_CURRENCY], queryFn: suggestedUsuals, enabled: !initial && personal })
 
-    const code = personal ? HOME_CURRENCY : (trip.data?.currency ?? '')
+    const code = personal ? (initial?.currency ?? HOME_CURRENCY) : (trip.data?.currency ?? '')
     const n = parseFloat(amount)
-    const homeEquivalent = trip.data?.rate && n > 0 ? formatMoney(n / trip.data.rate) : null
+    const homeEquivalent =
+        trip.data?.rate && n > 0 ? formatCurrency(n / trip.data.rate, trip.data.home_currency) : null
 
     const pinned = new Set((presets.data ?? []).map((p) => usualKey(p.category, p.note, p.amount)))
     const chips: Chip[] = personal
@@ -75,6 +76,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                     amount: fields.amount,
                     category: fields.category,
                     note: fields.note,
+                    currency: fields.currency,
                 })
             }
         },
@@ -92,7 +94,14 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
         if (!(n > 0)) return setError('Enter an amount above 0')
         if (!date) return setError('Pick a date')
         save.mutate({
-            fields: { id: initial?.id, amount: Math.round(n * 100) / 100, category, note: note.trim() || null, date },
+            fields: {
+                id: initial?.id,
+                amount: Math.round(n * 100) / 100,
+                category,
+                note: note.trim() || null,
+                date,
+                ...(personal ? { currency: initial?.currency ?? HOME_CURRENCY } : {}),
+            },
             asPreset: asPreset && !initial && personal,
         })
     }
