@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listGroups } from '../api/groups'
 import { stagger } from '../lib/stagger'
+import PeopleTabs from '../components/PeopleTabs'
 import GroupForm from '../components/GroupForm'
 import Icon from '../components/Icon'
 
@@ -26,6 +27,7 @@ export default function Groups() {
 
     return (
         <div className="mx-auto max-w-3xl space-y-5 p-4">
+            <PeopleTabs />
             <div className="rise flex items-center justify-between" style={stagger(0)}>
                 <h2 className="font-display text-2xl font-semibold">Groups</h2>
                 <button onClick={() => setCreating(true)} className="rounded-xl bg-accent-600 px-4 py-2 text-sm font-semibold text-white">

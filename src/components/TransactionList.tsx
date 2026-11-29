@@ -45,6 +45,11 @@ export default function TransactionList({
                                 <span className="block text-xs text-slate-400">
                                     {t.category}
                                     {showDate && ` · ${format(parseISO(t.date), 'EEE d MMM')}`}
+                                    {t.is_private && (
+                                        <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-500">
+                                            Private
+                                        </span>
+                                    )}
                                     {foreign && (
                                         <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-500">
                                             Not counted

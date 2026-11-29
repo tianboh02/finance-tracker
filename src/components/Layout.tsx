@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
+import { syncProfile } from '../api/friends'
 import { BottomNav, Sidebar } from './Nav'
 import AddTransaction from './AddTransaction'
 import Icon from './Icon'
 import { greeting } from '../lib/greeting'
-import { greetingName } from '../lib/user'
+import { useHomeCurrency } from '../lib/homeCurrency'
+import { currentName, greetingName } from '../lib/user'
 import { useTravelTrip } from '../lib/useTravelTrip'
 import type { Transaction } from '../types'
 import type { LayoutContext } from '../lib/useLayout'
@@ -17,6 +19,7 @@ const pill =
 
 export default function Layout() {
     const { user } = useAuth()
+    const { code: homeCode } = useHomeCurrency()
     const { trip: travel, tripId: travelId } = useTravelTrip()
     const { pathname } = useLocation()
     const navigate = useNavigate()
@@ -25,9 +28,22 @@ export default function Layout() {
     const urlTripId = matchPath('/trips/:id/*', pathname)?.params.id ?? null
     const groupId = matchPath('/groups/:id', pathname)?.params.id ?? null
     const inTrips = pathname.startsWith('/trips')
-    const showAdd = !['/settings', '/trips', '/presets', '/groups'].includes(pathname) && !pathname.startsWith('/join')
-    // Travel mode: the first screen of a session opens straight into the trip
+    const inFriendView = pathname.startsWith('/friends/')
+    const showAdd = !(
+        ['/settings', '/trips', '/presets', '/groups'].includes(pathname) ||
+        pathname.startsWith('/join') ||
+        pathname.startsWith('/friend')
+    )
 
+    // Keep your public name and currency up to date for friends (best effort)
+    const uid = user?.id
+    const displayName = (currentName(user) || greetingName(user)).slice(0, 40)
+    useEffect(() => {
+        if (!uid) return
+        syncProfile(displayName, homeCode).catch((e) => console.warn('Profile sync failed', e))
+    }, [uid, displayName, homeCode])
+
+    // Travel mode: the first screen of a session opens straight into the trip
     useEffect(() => {
         let first = true
         try {
@@ -56,6 +72,7 @@ export default function Layout() {
                 tripId={urlTripId ?? travel?.id ?? null}
                 addLabel={groupId ? 'Group expense' : urlTripId ? 'Trip expense' : 'New expense'}
                 onAdd={() => openSheet()}
+                canAdd={!inFriendView}
             />
 
             <div className="relative flex min-w-0 flex-1 flex-col">
@@ -105,7 +122,7 @@ export default function Layout() {
                     </button>
                 )}
 
-                <BottomNav tripId={urlTripId} travel={travel} />
+                <BottomNav tripId={urlTripId} />
             </div>
 
             {sheet.open && (

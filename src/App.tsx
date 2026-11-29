@@ -1,7 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import ProtectedRoute from './auth/ProtectedRoute'
+import { HomeCurrencyProvider } from './lib/homeCurrency'
 import { TravelProvider } from './lib/travel'
+import CurrencyGate from './components/CurrencyGate'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Home from './pages/Home'
@@ -14,11 +16,12 @@ import TripLayout from './pages/TripLayout'
 import TripOverview from './pages/TripOverview'
 import TripExpenses from './pages/TripExpenses'
 import TripPlans from './pages/TripPlans'
-import { HomeCurrencyProvider } from './lib/homeCurrency'
-import CurrencyGate from './components/CurrencyGate'
 import Groups from './pages/Groups'
 import GroupDetail from './pages/GroupDetail'
 import JoinGroup from './pages/JoinGroup'
+import Friends from './pages/Friends'
+import FriendView from './pages/FriendView'
+import FriendInvite from './pages/FriendInvite'
 
 export default function App() {
   return (
@@ -51,6 +54,9 @@ export default function App() {
                 <Route path="/groups" element={<Groups />} />
                 <Route path="/groups/:id" element={<GroupDetail />} />
                 <Route path="/join/:code" element={<JoinGroup />} />
+                <Route path="/friends" element={<Friends />} />
+                <Route path="/friends/:id" element={<FriendView />} />
+                <Route path="/friend-invite/:code" element={<FriendInvite />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -58,8 +64,5 @@ export default function App() {
         </HomeCurrencyProvider>
       </AuthProvider>
     </BrowserRouter>
-
-
-
   )
 }

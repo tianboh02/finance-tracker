@@ -7,7 +7,7 @@ import { HOME_CURRENCY, toDateStr } from '../lib/format'
 export async function listTransactions(from: string, to: string): Promise<Transaction[]> {
     const { data, error } = await supabase
         .from('transactions')
-        .select('id, amount, category, note, date, currency')
+        .select('id, amount, category, note, date, currency, is_private')
         .gte('date', from)
         .lte('date', to)
         .order('date', { ascending: false })

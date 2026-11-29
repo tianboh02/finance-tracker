@@ -81,7 +81,7 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!amt.ok) return setError(amt.error)
+        if (amt.ok === false) return setError(amt.error)
         if (note.length > MAX_NOTE) return setError(`Note must be ${MAX_NOTE} characters or fewer`)
         if (!members.some((m) => m.id === paidBy)) return setError('Choose who paid')
         const dateError = validateDate(date)

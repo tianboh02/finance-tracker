@@ -23,11 +23,20 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
     const [note, setNote] = useState(initial?.note ?? '')
     const [date, setDate] = useState(initial?.date ?? defaultDate ?? todayStr())
     const [asPreset, setAsPreset] = useState(false)
+    const [isPrivate, setIsPrivate] = useState(initial?.is_private ?? false)
     const [error, setError] = useState('')
 
     const trip = useQuery({ queryKey: ['trip', tripId], queryFn: () => getTrip(tripId!), enabled: !!tripId })
-    const presets = useQuery({ queryKey: ['presets', HOME_CURRENCY], queryFn: listPresets, enabled: !initial && personal })
-    const usuals = useQuery({ queryKey: ['usuals', HOME_CURRENCY], queryFn: suggestedUsuals, enabled: !initial && personal })
+    const presets = useQuery({
+        queryKey: ['presets', HOME_CURRENCY],
+        queryFn: listPresets,
+        enabled: !initial && personal,
+    })
+    const usuals = useQuery({
+        queryKey: ['usuals', HOME_CURRENCY],
+        queryFn: suggestedUsuals,
+        enabled: !initial && personal,
+    })
 
     const code = personal ? (initial?.currency ?? HOME_CURRENCY) : (trip.data?.currency ?? '')
     const n = parseFloat(amount)
@@ -100,7 +109,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                 category,
                 note: note.trim() || null,
                 date,
-                ...(personal ? { currency: initial?.currency ?? HOME_CURRENCY } : {}),
+                ...(personal ? { currency: initial?.currency ?? HOME_CURRENCY, is_private: isPrivate } : {}),
             },
             asPreset: asPreset && !initial && personal,
         })
@@ -202,16 +211,34 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                 />
             </div>
 
-            {!initial && personal && (
-                <label className="flex items-center gap-2 text-sm text-slate-500">
-                    <input
-                        type="checkbox"
-                        checked={asPreset}
-                        onChange={(e) => setAsPreset(e.target.checked)}
-                        className="h-4 w-4 accent-[var(--color-accent-600)]"
-                    />
-                    Also save as a preset
-                </label>
+            {personal && (
+                <div className="space-y-2">
+                    {!initial && (
+                        <label className="flex items-center gap-2 text-sm text-slate-500">
+                            <input
+                                type="checkbox"
+                                checked={asPreset}
+                                onChange={(e) => setAsPreset(e.target.checked)}
+                                className="h-4 w-4 accent-[var(--color-accent-600)]"
+                            />
+                            Also save as a preset
+                        </label>
+                    )}
+                    <label className="flex items-start gap-2 text-sm text-slate-500">
+                        <input
+                            type="checkbox"
+                            checked={isPrivate}
+                            onChange={(e) => setIsPrivate(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 accent-[var(--color-accent-600)]"
+                        />
+                        <span>
+                            Private
+                            <span className="block text-xs text-slate-400">
+                                Hidden from friends who can see your spending, including their totals.
+                            </span>
+                        </span>
+                    </label>
+                </div>
             )}
 
             {error && <p className="text-sm text-rose-600">{error}</p>}
@@ -237,7 +264,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
             </div>
             {tripId && trip.data && (
                 <p className="text-center text-xs text-slate-400">
-                    {formatCurrency(0, trip.data.currency).replace(/[\d.,\s]/g, '')} amounts count toward this trip, not your monthly budget.
+                    Trip amounts count toward this trip, not your monthly budget.
                 </p>
             )}
         </Sheet>

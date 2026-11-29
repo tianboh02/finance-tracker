@@ -2,6 +2,7 @@ export type Transaction = {
     id: string
     amount: number
     currency?: string // set on personal entries; trip expenses use the trip's currency
+    is_private?: boolean // true = hidden from friends
     category: string
     note: string | null
     date: string // 'YYYY-MM-DD'

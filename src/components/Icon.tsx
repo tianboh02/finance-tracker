@@ -27,6 +27,13 @@ const ICONS = {
         </>
     ),
     logout: <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />,
+    userCheck: (
+        <>
+            <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+            <circle cx="8.5" cy="7" r="4" />
+            <path d="M17 11l2 2 4-4" />
+        </>
+    ),
     users: (
         <>
             <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />

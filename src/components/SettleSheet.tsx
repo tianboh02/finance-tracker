@@ -34,7 +34,7 @@ export default function SettleSheet({ group, transfer, fromName, toName, onClose
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!a.ok) return setError(a.error)
+        if (a.ok === false) return setError(a.error)
         if (a.cents > owed) return setError(`That is more than the ${money(transfer.amount)} owed`)
         const dateError = validateDate(date, 1)
         if (dateError) return setError(dateError)
