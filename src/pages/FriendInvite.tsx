@@ -7,13 +7,13 @@ import SharingOptions, { type ShareValue } from '../components/SharingOptions'
 
 const CODE = /^[a-f0-9]{32}$/
 
-const PROBLEM: Record<Exclude<InviteStatus, 'ok'>, string> = {
+const PROBLEM: Record<Exclude<InviteStatus, 'ok' | 'already_friends'>, string> = {
     invalid: "This invite link isn't valid.",
     expired: 'This invite has expired. Ask for a new link.',
-    used: 'This invite has already been used. Ask for a new link.',
+    used: 'You already used this invite, and the connection has since been removed. Ask for a new link.',
     revoked: 'This invite was cancelled. Ask for a new link.',
-    self: "This is your own invite link. Send it to someone else, and don't open it yourself.",
-    already_friends: 'You are already friends.',
+    self: "This is your own invite link. Send it to other people, and don't open it yourself.",
+    full: 'This invite has reached its limit of people. Ask for a new link.',
 }
 
 export default function FriendInvite() {
@@ -73,6 +73,28 @@ export default function FriendInvite() {
     }
 
     const { status, name } = preview.data
+
+    if (status === 'already_friends') {
+        return (
+            <div className="p-4">
+                <div className={`${box} text-center`}>
+                    <h2 className="font-display text-2xl font-semibold">
+                        You're already connected{name ? ` with ${name}` : ''}
+                    </h2>
+                    <p className="text-sm text-slate-500">
+                        Nothing more to do here. You can choose what you share on the Friends page.
+                    </p>
+                    <Link
+                        to="/friends"
+                        className="inline-block rounded-xl bg-accent-600 px-5 py-3 text-sm font-semibold text-white"
+                    >
+                        Open Friends
+                    </Link>
+                </div>
+            </div>
+        )
+    }
+
     if (status !== 'ok') {
         return (
             <div className="p-4">

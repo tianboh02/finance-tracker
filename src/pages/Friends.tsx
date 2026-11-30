@@ -2,34 +2,45 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
-import { createInvite, listFriends, listInvites, removeFriend, revokeInvite } from '../api/friends'
-import { describeShare, type Friend, type Invite } from '../lib/friendTypes'
+import { createInvite, getInvite, listFriends, removeFriend, revokeInvite } from '../api/friends'
+import { describeShare, type Friend } from '../lib/friendTypes'
 import { stagger } from '../lib/stagger'
+import InviteRow from '../components/InviteRow'
 import PeopleTabs from '../components/PeopleTabs'
 import ShareSheet from '../components/ShareSheet'
 
 const live = { refetchOnWindowFocus: true, refetchInterval: 30_000 }
-const inviteLink = (code: string) =>
-    `${window.location.origin}${import.meta.env.BASE_URL}friend-invite/${code}`
 
 export default function Friends() {
     const qc = useQueryClient()
     const friends = useQuery({ queryKey: ['friends'], queryFn: listFriends, ...live })
-    const invites = useQuery({ queryKey: ['friend-invites'], queryFn: listInvites, ...live })
+    const invite = useQuery({ queryKey: ['friend-invite'], queryFn: getInvite, ...live })
 
     const [managing, setManaging] = useState<Friend | null>(null)
-    const [copied, setCopied] = useState<string | null>(null)
+    const [freshId, setFreshId] = useState<string | null>(null)
     const [error, setError] = useState('')
 
-    const refreshInvites = () => qc.invalidateQueries({ queryKey: ['friend-invites'] })
+    const refreshInvite = () => qc.invalidateQueries({ queryKey: ['friend-invite'] })
     const onError = (e: Error) => setError(e.message)
 
     const create = useMutation({
-        mutationFn: createInvite,
-        onSuccess: () => { setError(''); refreshInvites() },
+        mutationFn: (regenerate: boolean) => createInvite(regenerate),
+        onSuccess: (inv) => {
+            setError('')
+            setFreshId(inv.id)
+            refreshInvite()
+        },
         onError,
     })
-    const revoke = useMutation({ mutationFn: revokeInvite, onSuccess: refreshInvites, onError })
+    const revoke = useMutation({
+        mutationFn: revokeInvite,
+        onSuccess: () => {
+            setError('')
+            setFreshId(null)
+            refreshInvite()
+        },
+        onError,
+    })
     const remove = useMutation({
         mutationFn: removeFriend,
         onSuccess: () => {
@@ -40,21 +51,13 @@ export default function Friends() {
         onError,
     })
 
-    const copy = async (i: Invite) => {
-        try {
-            await navigator.clipboard.writeText(inviteLink(i.code))
-            setCopied(i.id)
-            setTimeout(() => setCopied(null), 1800)
-        } catch {
-            setError('Could not copy. Select the link and copy it by hand.')
-        }
-    }
-
     const card = 'bg-card rise rounded-2xl'
+    const link = invite.data
 
     return (
         <div className="mx-auto max-w-3xl space-y-5 p-4">
             <PeopleTabs />
+
             <div className="rise" style={stagger(0)}>
                 <h2 className="font-display text-2xl font-semibold">Friends</h2>
                 <p className="text-sm text-slate-500">
@@ -65,50 +68,34 @@ export default function Friends() {
             {error && <p className="text-sm text-rose-600">{error}</p>}
 
             <section className={`${card} space-y-3 p-4`} style={stagger(1)}>
-                <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-slate-500">Invite a friend</h3>
+                <h3 className="text-sm font-semibold text-slate-500">Your invite link</h3>
+                <p className="text-xs text-slate-400">
+                    One link for everyone you want to add. It works for up to 25 people and expires after 7 days, or when
+                    you stop sharing it. Joining doesn't share anything of yours until you choose to.
+                </p>
+
+                {invite.isLoading && <p className="py-3 text-center text-sm text-slate-400">Loading…</p>}
+                {invite.error && <p className="text-sm text-rose-600">{(invite.error as Error).message}</p>}
+
+                {!invite.isLoading && !link && (
                     <button
-                        onClick={() => create.mutate()}
+                        onClick={() => create.mutate(false)}
                         disabled={create.isPending}
-                        className="rounded-xl bg-accent-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                        className="w-full rounded-xl bg-accent-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
                     >
                         {create.isPending ? 'Creating…' : 'Create invite link'}
                     </button>
-                </div>
-                <p className="text-xs text-slate-400">
-                    Each link works once and expires in 7 days. Only send it to the person you want to connect with.
-                </p>
+                )}
 
-                {invites.data && invites.data.length > 0 && (
-                    <ul className="space-y-3 border-t border-slate-100 pt-3">
-                        {invites.data.map((i) => (
-                            <li key={i.id} className="space-y-1.5">
-                                <div className="flex gap-2">
-                                    <input
-                                        readOnly
-                                        value={inviteLink(i.code)}
-                                        onFocus={(e) => e.currentTarget.select()}
-                                        className="min-w-0 flex-1 rounded-xl bg-slate-100 px-3 py-2.5 text-xs outline-none"
-                                    />
-                                    <button
-                                        onClick={() => copy(i)}
-                                        className="shrink-0 rounded-xl bg-accent-600 px-4 text-sm font-semibold text-white"
-                                    >
-                                        {copied === i.id ? 'Copied' : 'Copy'}
-                                    </button>
-                                </div>
-                                <div className="flex items-center justify-between text-xs text-slate-400">
-                                    <span>Expires {format(parseISO(i.expires_at), 'd MMM yyyy')}</span>
-                                    <button
-                                        onClick={() => confirm('Cancel this invite link?') && revoke.mutate(i.id)}
-                                        className="font-medium text-slate-500"
-                                    >
-                                        Cancel link
-                                    </button>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
+                {link && (
+                    <InviteRow
+                        key={link.id}
+                        invite={link}
+                        defaultQr={link.id === freshId}
+                        busy={create.isPending || revoke.isPending}
+                        onRevoke={() => revoke.mutate(link.id)}
+                        onRegenerate={() => create.mutate(true)}
+                    />
                 )}
             </section>
 
@@ -124,7 +111,7 @@ export default function Friends() {
                     <div className={`${card} p-8 text-center`} style={stagger(2)}>
                         <p className="font-semibold">No friends yet</p>
                         <p className="mt-1 text-sm text-slate-500">
-                            Create an invite link above and send it to a partner, family member or close friend.
+                            Create your invite link above and send it to a partner, family member or close friend.
                         </p>
                     </div>
                 )}

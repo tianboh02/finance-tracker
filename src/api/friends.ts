@@ -19,8 +19,8 @@ export const syncProfile = (name: string, currency: string) =>
     call<void>('set_my_profile', { p_name: name, p_currency: currency })
 
 export const listFriends = async () => (await call<Friend[] | null>('list_friends')) ?? []
-export const createInvite = () => call<Invite>('create_invite')
-export const listInvites = async () => (await call<Invite[] | null>('list_my_invites')) ?? []
+export const getInvite = () => call<Invite | null>('my_invite')
+export const createInvite = (regenerate = false) => call<Invite>('get_invite', { p_regenerate: regenerate })
 export const revokeInvite = (id: string) => call<void>('revoke_invite', { p_id: id })
 export const invitePreview = (code: string) => call<InvitePreview>('invite_preview', { p_code: code })
 

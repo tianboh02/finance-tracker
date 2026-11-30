@@ -17,8 +17,8 @@ export type Friend = {
     i_share: IShare | null
 }
 
-export type Invite = { id: string; code: string; expires_at: string }
-export type InviteStatus = 'ok' | 'invalid' | 'expired' | 'used' | 'revoked' | 'self' | 'already_friends'
+export type Invite = { id: string; code: string; expires_at: string; uses: number; max_uses: number }
+export type InviteStatus = 'ok' | 'invalid' | 'expired' | 'used' | 'revoked' | 'self' | 'already_friends' | 'full'
 export type InvitePreview = { status: InviteStatus; name: string | null }
 
 export type FriendBudget = { month: string; amount: number; currency: string }

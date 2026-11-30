@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
 import { stagger } from '../lib/stagger'
 import Icon from '../components/Icon'
+import InAppBrowserNotice from '../components/InAppBrowserNotice'
 import Logo from '../components/Logo'
 import LoginShowcase, { FeatureGrid } from '../components/LoginShowcase'
 
@@ -217,6 +218,7 @@ export default function Login() {
                             </div>
 
                             {error && <p className="mt-3 text-center text-sm text-rose-600 lg:text-left">{error}</p>}
+                            <InAppBrowserNotice />
 
                             <ul className="mx-auto mt-6 max-w-[400px] space-y-2.5 border-t border-slate-200 pt-5 sm:mt-7 sm:pt-6 lg:mx-0 lg:mt-8 lg:max-w-none lg:space-y-3">
                                 {PERKS.map((p) => (
