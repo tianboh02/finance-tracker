@@ -9,7 +9,7 @@ import CurrencyPicker from './CurrencyPicker'
 import Sheet from './Sheet'
 import { MAX_GROUP_NAME, validateName } from '../lib/split'
 
-const input = 'w-full rounded-xl bg-slate-100 px-4 py-3 outline-none'
+const input = 'field'
 const label = 'mb-1 block text-xs font-medium text-slate-500'
 
 export default function GroupForm({ onClose }: { onClose: () => void }) {
@@ -61,7 +61,7 @@ export default function GroupForm({ onClose }: { onClose: () => void }) {
             <button
                 type="submit"
                 disabled={create.isPending}
-                className="w-full rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                className="btn btn-primary w-full"
             >
                 {create.isPending ? 'Creating…' : 'Create group'}
             </button>

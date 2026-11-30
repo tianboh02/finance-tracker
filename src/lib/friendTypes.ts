@@ -47,11 +47,11 @@ export function describeShare(level: Level, history: History, fromDate?: string)
     const l = level === 'full' ? 'Full' : 'Summary'
     const h =
         history === 'all'
-            ? 'all history'
+            ? 'All history'
             : history === 'three_months'
-                ? 'last 3 months'
+                ? 'Last 3 months'
                 : fromDate
-                    ? `from ${format(parseISO(fromDate), 'MMM yyyy')}`
-                    : 'from this month'
+                    ? `From ${format(parseISO(fromDate), 'MMM yyyy')}`
+                    : 'From this month'
     return `${l} · ${h}`
 }

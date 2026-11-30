@@ -85,14 +85,14 @@ export default function SwitchCurrency({ from, to, onClose }: Props) {
                 <button
                     type="button"
                     onClick={onClose}
-                    className="rounded-xl border border-slate-200 px-4 py-3 font-semibold text-slate-600"
+                    className="btn btn-secondary"
                 >
                     Cancel
                 </button>
                 <button
                     type="submit"
                     disabled={busy}
-                    className="flex-1 rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                    className="btn btn-primary flex-1"
                 >
                     {busy ? 'Switching…' : `Switch to ${to}`}
                 </button>

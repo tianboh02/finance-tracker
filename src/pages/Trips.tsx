@@ -77,8 +77,8 @@ export default function Trips() {
         <div className="space-y-6 p-4">
             <div className="flex items-center justify-between">
                 <h2 className="font-display text-2xl font-semibold">Trips</h2>
-                <button onClick={() => setCreating(true)} className="rounded-xl bg-accent-600 px-4 py-2 text-sm font-semibold text-white">
-                    + New trip
+                <button onClick={() => setCreating(true)} className="btn btn-primary btn-sm">
+                    New trip
                 </button>
             </div>
 
@@ -90,7 +90,7 @@ export default function Trips() {
                     <p className="text-3xl">🧳</p>
                     <p className="mt-2 font-semibold">No trips yet</p>
                     <p className="mt-1 text-sm text-slate-500">Add a trip to plan an itinerary, set a budget and log what you spend.</p>
-                    <button onClick={() => setCreating(true)} className="mt-4 rounded-xl bg-accent-600 px-4 py-2 text-sm font-semibold text-white">
+                    <button onClick={() => setCreating(true)} className="mt-4 btn btn-primary btn-sm">
                         Plan your first trip
                     </button>
                 </div>

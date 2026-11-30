@@ -64,6 +64,38 @@
     .bg-card {
         border: 1px solid var(--color-slate-200);
     }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+    }
+
+    .btn-sm {
+        @apply px-3.5 py-2;
+    }
+
+    .btn-primary {
+        @apply bg-accent-600 text-white hover:opacity-90;
+    }
+
+    .btn-secondary {
+        @apply border border-slate-200 text-slate-600 hover:bg-slate-100;
+    }
+
+    .btn-danger {
+        @apply border border-rose-300 text-rose-600 hover:bg-rose-500/10;
+    }
+
+    .btn-ghost {
+        @apply text-accent-700 hover:bg-accent-50;
+    }
+
+    .field {
+        @apply w-full rounded-xl bg-slate-100 px-4 py-3 outline-none transition focus:ring-2 focus:ring-accent-600/40;
+    }
+
+    .field-label {
+        @apply mb-1 block text-xs font-medium text-slate-500;
+    }
 }
 
 html,
@@ -79,13 +111,26 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
-@keyframes seg-fill {
-    from {
-        transform: scaleX(0);
-    }
+:focus-visible {
+    outline: 2px solid var(--color-accent-600);
+    outline-offset: 2px;
+}
 
-    to {
-        transform: scaleX(1);
+/* Inputs draw their own focus ring (or sit inside a container that does), so no extra outline */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: none;
+}
+
+/* iOS Safari zooms the page when a focused input is smaller than 16px.
+   Big amount inputs (font-display) keep their own size. */
+@media (max-width: 1023px) {
+
+    input:not([type='checkbox']):not([type='radio']):not(.font-display),
+    select,
+    textarea {
+        font-size: 16px;
     }
 }
 
@@ -142,6 +187,7 @@ body {
         transform: scaleX(1);
     }
 }
+
 @keyframes reveal-x {
     from {
         clip-path: inset(0 100% 0 0);
@@ -149,6 +195,16 @@ body {
 
     to {
         clip-path: inset(0 0 0 0);
+    }
+}
+
+@keyframes seg-fill {
+    from {
+        transform: scaleX(0);
+    }
+
+    to {
+        transform: scaleX(1);
     }
 }
 

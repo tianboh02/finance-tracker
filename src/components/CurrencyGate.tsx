@@ -38,7 +38,7 @@ export default function CurrencyGate({ children }: { children: React.ReactNode }
                 <button
                     type="submit"
                     disabled={busy}
-                    className="w-full rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                    className="btn btn-primary w-full"
                 >
                     {busy ? 'Saving…' : 'Continue'}
                 </button>

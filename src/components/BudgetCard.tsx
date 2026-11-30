@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { format, getDaysInMonth, isSameMonth } from 'date-fns'
 import { formatMoney } from '../lib/format'
+import { validateAmount } from '../lib/validate'
 import AnimatedMoney from './AnimatedMoney'
 import HeroBar, { PaceNote } from './HeroBar'
+import Icon from './Icon'
+
 type Props = {
     monthDate: Date
     spent: number
@@ -22,8 +25,7 @@ export default function BudgetCard({ monthDate, spent, budget, onSave }: Props) 
     const left = amount - spent
     const pct = amount > 0 ? Math.min(100, (spent / amount) * 100) : 0
 
-    const daysInMonth = getDaysInMonth(monthDate)
-    const pace = isCurrent ? (now.getDate() / daysInMonth) * 100 : null
+    const pace = isCurrent ? (now.getDate() / getDaysInMonth(monthDate)) * 100 : null
     const onTrack = pct <= (pace ?? 100)
     const carried = budget && budget.from.slice(0, 7) !== format(monthDate, 'yyyy-MM')
 
@@ -32,16 +34,18 @@ export default function BudgetCard({ monthDate, spent, budget, onSave }: Props) 
         setError('')
         setEditing(true)
     }
-    const save = async () => {
-        const n = parseFloat(value)
-        if (!(n >= 0)) return setError('Enter a valid amount')
+
+    const save = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const a = validateAmount(value, true)
+        if (a.ok === false) return setError(a.error)
         setSaving(true)
         setError('')
         try {
-            await onSave(n)
+            await onSave(a.cents / 100)
             setEditing(false)
-        } catch (e) {
-            setError((e as Error).message)
+        } catch (err) {
+            setError((err as Error).message)
         } finally {
             setSaving(false)
         }
@@ -52,34 +56,42 @@ export default function BudgetCard({ monthDate, spent, budget, onSave }: Props) 
             <div className="flex items-center justify-between text-sm text-white/70">
                 <span>{format(monthDate, 'MMMM yyyy')}</span>
                 {!editing && (
-                    <button onClick={startEdit} className="rounded-lg border border-white/25 px-3 py-1 text-xs font-medium">
+                    <button
+                        onClick={startEdit}
+                        className="rounded-lg border border-white/25 px-3 py-1 text-xs font-medium transition hover:bg-white/10"
+                    >
                         {budget ? 'Edit budget' : 'Set budget'}
                     </button>
                 )}
             </div>
 
             {editing ? (
-                <div className="mt-4">
+                <form onSubmit={save} className="mt-4">
                     <div className="flex gap-2">
                         <input
                             autoFocus
                             inputMode="decimal"
                             placeholder="Monthly budget"
+                            maxLength={14}
                             value={value}
                             onChange={(e) => setValue(e.target.value)}
-                            className="min-w-0 flex-1 rounded-xl bg-white/10 px-4 py-3 text-lg outline-none placeholder:text-white/40"
+                            onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
+                            className="min-w-0 flex-1 rounded-xl bg-white/10 px-4 py-3 text-lg outline-none placeholder:text-white/40 focus:ring-2 focus:ring-white/30"
                         />
-                        <button
-                            onClick={save}
-                            disabled={saving}
-                            className="rounded-xl bg-white px-5 font-semibold text-[#17372f] disabled:opacity-60"
-                        >
+                        <button type="submit" disabled={saving} className="btn bg-white text-[#17372f] hover:opacity-90">
                             {saving ? '…' : 'Save'}
                         </button>
-                        <button onClick={() => setEditing(false)} className="px-1 text-white/60">✕</button>
+                        <button
+                            type="button"
+                            onClick={() => setEditing(false)}
+                            aria-label="Cancel"
+                            className="px-1 text-white/60 transition hover:text-white"
+                        >
+                            <Icon name="close" className="h-5 w-5" />
+                        </button>
                     </div>
                     {error && <p className="mt-2 text-sm text-rose-200">{error}</p>}
-                </div>
+                </form>
             ) : budget ? (
                 <div>
                     <p className="mt-4 text-sm text-white/70">{left < 0 ? 'Over budget by' : 'Left this month'}</p>

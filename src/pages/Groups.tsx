@@ -30,8 +30,8 @@ export default function Groups() {
             <PeopleTabs />
             <div className="rise flex items-center justify-between" style={stagger(0)}>
                 <h2 className="font-display text-2xl font-semibold">Groups</h2>
-                <button onClick={() => setCreating(true)} className="rounded-xl bg-accent-600 px-4 py-2 text-sm font-semibold text-white">
-                    + New group
+                <button onClick={() => setCreating(true)} className="btn btn-primary btn-sm">
+                    New group
                 </button>
             </div>
 

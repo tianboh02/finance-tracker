@@ -145,14 +145,14 @@ export default function FriendInvite() {
                     <button
                         type="button"
                         onClick={() => navigate('/friends')}
-                        className="rounded-xl border border-slate-200 px-4 py-3 font-semibold text-slate-600"
+                        className="btn btn-secondary"
                     >
                         Not now
                     </button>
                     <button
                         type="submit"
                         disabled={accept.isPending}
-                        className="flex-1 rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                        className="btn btn-primary flex-1"
                     >
                         {accept.isPending ? 'Connecting…' : 'Accept'}
                     </button>

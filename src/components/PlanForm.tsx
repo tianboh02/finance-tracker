@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { deletePlan, savePlan } from '../api/trips'
 import { currencySymbol, todayStr } from '../lib/format'
+import { MAX_PLAN_NOTES, MAX_TITLE, validateDate, validateOptionalAmount, validateText } from '../lib/validate'
 import { PLAN_KINDS, type Trip, type TripPlan } from '../types'
 import Sheet from './Sheet'
-
-const input = 'w-full rounded-xl bg-slate-100 px-4 py-3 outline-none'
 
 export default function PlanForm({ trip, initial, onClose }: { trip: Trip; initial?: TripPlan; onClose: () => void }) {
     const qc = useQueryClient()
@@ -28,9 +27,16 @@ export default function PlanForm({ trip, initial, onClose }: { trip: Trip; initi
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!title.trim()) return setError('Give the plan a title')
-        const c = cost.trim() === '' ? null : parseFloat(cost)
-        if (c !== null && !(c >= 0)) return setError('Cost must be a number')
+        const titleError = validateText(title, MAX_TITLE, 'Title')
+        if (titleError) return setError(titleError)
+        if (notes.length > MAX_PLAN_NOTES) return setError(`Notes must be ${MAX_PLAN_NOTES} characters or fewer`)
+        if (date) {
+            const dateError = validateDate(date, 1830)
+            if (dateError) return setError(dateError)
+        }
+        const c = validateOptionalAmount(cost, true)
+        if (c.ok === false) return setError(`Cost: ${c.error}`)
+        setError('')
         save.mutate({
             id: initial?.id,
             trip_id: trip.id,
@@ -38,7 +44,7 @@ export default function PlanForm({ trip, initial, onClose }: { trip: Trip; initi
             title: title.trim(),
             date: date || null,
             start_time: time || null,
-            cost: c,
+            cost: c.value,
             notes: notes.trim() || null,
         })
     }
@@ -50,7 +56,14 @@ export default function PlanForm({ trip, initial, onClose }: { trip: Trip; initi
             onClose={onClose}
             onSubmit={submit}
         >
-            <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Flight SQ638, teamLab, Hotel check-in" className={input} />
+            <input
+                autoFocus
+                value={title}
+                maxLength={MAX_TITLE}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Flight SQ638, teamLab, Hotel check-in"
+                className="field"
+            />
 
             <div className="grid grid-cols-3 gap-2">
                 {PLAN_KINDS.map((k) => (
@@ -68,14 +81,15 @@ export default function PlanForm({ trip, initial, onClose }: { trip: Trip; initi
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} />
-                <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={input} />
+                <input type="date" min="2000-01-01" value={date} onChange={(e) => setDate(e.target.value)} className="field" />
+                <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="field" />
             </div>
 
-            <div className="flex items-center rounded-xl bg-slate-100 px-4">
+            <div className="flex items-center rounded-xl bg-slate-100 px-4 focus-within:ring-2 focus-within:ring-accent-600/40">
                 <span className="text-slate-400">{currencySymbol(trip.currency)}</span>
                 <input
                     inputMode="decimal"
+                    maxLength={14}
                     value={cost}
                     onChange={(e) => setCost(e.target.value)}
                     placeholder="Planned cost (optional)"
@@ -85,10 +99,11 @@ export default function PlanForm({ trip, initial, onClose }: { trip: Trip; initi
 
             <textarea
                 value={notes}
+                maxLength={MAX_PLAN_NOTES}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Notes: booking ref, address, opening hours…"
                 rows={3}
-                className={input}
+                className="field"
             />
 
             {error && <p className="text-sm text-rose-600">{error}</p>}
@@ -99,16 +114,12 @@ export default function PlanForm({ trip, initial, onClose }: { trip: Trip; initi
                         type="button"
                         disabled={del.isPending}
                         onClick={() => confirm('Delete this plan?') && del.mutate(initial.id)}
-                        className="rounded-xl border border-rose-300 px-4 py-3 font-semibold text-rose-600"
+                        className="btn btn-danger"
                     >
                         Delete
                     </button>
                 )}
-                <button
-                    type="submit"
-                    disabled={save.isPending}
-                    className="flex-1 rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
-                >
+                <button type="submit" disabled={save.isPending} className="btn btn-primary flex-1">
                     {save.isPending ? 'Saving…' : 'Save'}
                 </button>
             </div>

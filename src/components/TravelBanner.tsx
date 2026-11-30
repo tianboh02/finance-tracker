@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { listTrips } from '../api/trips'
 import { tripInfo } from '../lib/trip'
 import { useTravelTrip } from '../lib/useTravelTrip'
+import Icon from './Icon'
 
 export default function TravelBanner() {
     const { trip, setTripId } = useTravelTrip()
@@ -25,10 +26,10 @@ export default function TravelBanner() {
                                 : 'Trip has ended'}
                     </p>
                 </div>
-                <Link to={`/trips/${trip.id}`} className="rounded-lg bg-accent-600 px-3 py-1.5 text-xs font-semibold text-white">
+                <Link to={`/trips/${trip.id}`} className="btn btn-primary btn-sm">
                     Open trip
                 </Link>
-                <button onClick={() => setTripId(null)} className="text-xs font-medium text-slate-500">
+                <button onClick={() => setTripId(null)} className="btn btn-secondary btn-sm">
                     Turn off
                 </button>
             </div>
@@ -44,13 +45,16 @@ export default function TravelBanner() {
             <p className="min-w-0 flex-1 text-sm">
                 You're on <b>{current.name}</b>. Turn on travel mode?
             </p>
-            <button
-                onClick={() => setTripId(current.id)}
-                className="rounded-lg bg-accent-600 px-3 py-1.5 text-xs font-semibold text-white"
-            >
+            <button onClick={() => setTripId(current.id)} className="btn btn-primary btn-sm">
                 Turn on
             </button>
-            <button onClick={() => setDismissed(true)} aria-label="Dismiss" className="text-slate-400">✕</button>
+            <button
+                onClick={() => setDismissed(true)}
+                aria-label="Dismiss"
+                className="text-slate-400 transition hover:text-slate-600"
+            >
+                <Icon name="close" className="h-4 w-4" />
+            </button>
         </div>
     )
 }

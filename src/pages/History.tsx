@@ -9,7 +9,7 @@ import AnimatedMoney from '../components/AnimatedMoney'
 
 const MONTHS_SHOWN = 12
 
-export default function Month() {
+export default function History() {
     const navigate = useNavigate()
     const totals = useQuery({ queryKey: ['monthly'], queryFn: monthlyTotals })
     const budgets = useQuery({ queryKey: ['budgets'], queryFn: listBudgets })

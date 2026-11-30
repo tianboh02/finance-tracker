@@ -40,7 +40,7 @@ export default function ShareSheet({ friend, onClose }: { friend: Friend; onClos
             <button
                 type="submit"
                 disabled={save.isPending || !changed}
-                className="w-full rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-40"
+                className="btn btn-primary w-full"
             >
                 {save.isPending ? 'Saving…' : 'Save'}
             </button>

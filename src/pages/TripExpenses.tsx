@@ -29,8 +29,8 @@ export default function TripExpenses() {
                         {list.length} logged · {formatCurrency(total, trip.currency)}
                     </p>
                 </div>
-                <button onClick={() => openSheet()} className="rounded-xl bg-accent-600 px-4 py-2 text-sm font-semibold text-white">
-                    + Add expense
+                <button onClick={() => openSheet()} className="btn btn-primary btn-sm">
+                    Add expense
                 </button>
             </div>
 

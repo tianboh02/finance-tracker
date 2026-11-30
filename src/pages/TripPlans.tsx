@@ -40,8 +40,8 @@ export default function TripPlans() {
                         {planned > 0 && trip.budget !== null && ` of ${formatCurrency(trip.budget, trip.currency)}`}
                     </p>
                 </div>
-                <button onClick={() => setForm({ open: true })} className="rounded-xl bg-accent-600 px-4 py-2 text-sm font-semibold text-white">
-                    + Add plan
+                <button onClick={() => setForm({ open: true })} className="btn btn-primary btn-sm">
+                    Add plan
                 </button>
             </div>
 

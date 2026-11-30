@@ -20,7 +20,7 @@ export default function TransactionList({
     onSelect,
 }: Props) {
     if (items.length === 0) {
-        return <p className="py-6 text-center text-sm text-slate-400">No transactions</p>
+        return <p className="py-6 text-center text-sm text-slate-400">No expenses yet</p>
     }
     return (
         <ul className="bg-card divide-y divide-slate-100 overflow-hidden rounded-2xl">

@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { differenceInCalendarDays, parseISO } from 'date-fns'
 import { deleteTrip, fetchRate, saveTrip } from '../api/trips'
 import { todayStr } from '../lib/format'
 import { useHomeCurrency } from '../lib/homeCurrency'
 import { useTravel } from '../lib/travel'
+import {
+    MAX_COUNTRY, MAX_TRIP_DAYS, MAX_TRIP_NAME, validateDate, validateOptionalAmount, validateRate, validateText,
+} from '../lib/validate'
 import { COUNTRIES, DESTINATIONS, type Trip } from '../types'
 import Sheet from './Sheet'
 
-const input = 'w-full rounded-xl bg-slate-100 px-4 py-3 outline-none'
-const label = 'mb-1 block text-xs font-medium text-slate-500'
 const OTHER = '__other'
 
 export default function TripForm({ initial, onClose }: { initial?: Trip; onClose: () => void }) {
@@ -52,8 +54,14 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
         if (!name.trim()) setName(`${d[0]} trip`)
     }
 
+    // The end date never falls behind the start date
+    const changeStart = (v: string) => {
+        setStart(v)
+        if (end < v) setEnd(v)
+    }
+
     const getRate = async () => {
-        if (code.length !== 3) return setError('Choose a destination or enter a currency code first')
+        if (!/^[A-Z]{3}$/.test(code)) return setError('Choose a destination or enter a 3-letter currency code first')
         setFetching(true)
         setError('')
         try {
@@ -92,38 +100,48 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!country.trim()) return setError('Choose a destination')
-        if (!name.trim()) return setError('Add a trip name')
-        if (code.length !== 3) return setError('Currency must be a 3-letter code, e.g. JPY')
-        if (end < start) return setError('End date is before the start date')
-        const b = budget.trim() === '' ? null : parseFloat(budget)
-        if (b !== null && !(b >= 0)) return setError('Budget must be a number')
-        const r = rate.trim() === '' || code === homeCur ? null : parseFloat(rate)
-        if (r !== null && !(r > 0)) return setError('Exchange rate must be above 0')
+        const countryError = validateText(country, MAX_COUNTRY, 'Destination')
+        if (countryError) return setError(countryError)
+        const nameError = validateText(name, MAX_TRIP_NAME, 'Trip name')
+        if (nameError) return setError(nameError)
+        if (!/^[A-Z]{3}$/.test(code)) return setError('Currency must be a 3-letter code, like JPY')
+        const flagText = flag.trim()
+        if (!flagText || flagText.length > 16) return setError('Flag must be a single emoji')
+
+        const startError = validateDate(start, 1830)
+        if (startError) return setError(`Start date: ${startError}`)
+        const endError = validateDate(end, 1830)
+        if (endError) return setError(`End date: ${endError}`)
+        if (end < start) return setError('The end date is before the start date')
+        if (differenceInCalendarDays(parseISO(end), parseISO(start)) + 1 > MAX_TRIP_DAYS) {
+            return setError(`A trip can be at most ${MAX_TRIP_DAYS} days`)
+        }
+
+        const b = validateOptionalAmount(budget, true)
+        if (b.ok === false) return setError(`Budget: ${b.error}`)
+        const r = code === homeCur ? ({ ok: true, value: null } as const) : validateRate(rate)
+        if (r.ok === false) return setError(r.error)
+
         setError('')
         save.mutate({
             id: initial?.id,
             name: name.trim(),
             country: country.trim(),
-            flag,
+            flag: flagText,
             currency: code,
             home_currency: homeCur,
-            rate: r,
+            rate: r.value,
             start_date: start,
             end_date: end,
-            budget: b,
+            budget: b.value,
         })
     }
 
     return (
         <Sheet title={initial ? 'Edit trip' : 'New trip'} onClose={onClose} onSubmit={submit}>
             <div>
-                <label className={label}>Destination</label>
-                <select
-                    value={other ? OTHER : country}
-                    onChange={(e) => pickCountry(e.target.value)}
-                    className={input}
-                >
+                <label className="field-label">Destination</label>
+                <select value={other ? OTHER : country} onChange={(e) => pickCountry(e.target.value)} className="field">
                     <option value="" disabled>Choose a country…</option>
                     {COUNTRIES.map(([c, f, cur]) => (
                         <option key={c} value={c}>{f} {c} · {cur}</option>
@@ -135,42 +153,54 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
             {other && (
                 <div className="grid grid-cols-[1fr_6rem] gap-3">
                     <div>
-                        <label className={label}>Country or region</label>
-                        <input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="e.g. Bhutan" className={input} />
+                        <label className="field-label">Country or region</label>
+                        <input
+                            value={country}
+                            maxLength={MAX_COUNTRY}
+                            onChange={(e) => setCountry(e.target.value)}
+                            placeholder="e.g. Bhutan"
+                            className="field"
+                        />
                     </div>
                     <div>
-                        <label className={label}>Flag</label>
-                        <input value={flag} onChange={(e) => setFlag(e.target.value)} className={`${input} text-center`} />
+                        <label className="field-label">Flag</label>
+                        <input value={flag} maxLength={16} onChange={(e) => setFlag(e.target.value)} className="field text-center" />
                     </div>
                 </div>
             )}
 
             <div>
-                <label className={label}>Trip name</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tokyo in December" className={input} />
+                <label className="field-label">Trip name</label>
+                <input
+                    value={name}
+                    maxLength={MAX_TRIP_NAME}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Tokyo in December"
+                    className="field"
+                />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
                 <div>
-                    <label className={label}>Start</label>
-                    <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={input} />
+                    <label className="field-label">Start</label>
+                    <input type="date" min="2000-01-01" value={start} onChange={(e) => changeStart(e.target.value)} className="field" />
                 </div>
                 <div>
-                    <label className={label}>End</label>
-                    <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} className={input} />
+                    <label className="field-label">End</label>
+                    <input type="date" min={start} value={end} onChange={(e) => setEnd(e.target.value)} className="field" />
                 </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
                 <div>
-                    <label className={label}>Currency</label>
+                    <label className="field-label">Currency</label>
                     {other ? (
                         <input
                             value={currency}
                             maxLength={3}
                             onChange={(e) => setCurrency(e.target.value.toUpperCase())}
                             placeholder="e.g. BTN"
-                            className={input}
+                            className="field"
                         />
                     ) : (
                         <div className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3">
@@ -180,19 +210,31 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
                     )}
                 </div>
                 <div>
-                    <label className={label}>Total budget {code && `(${code})`}</label>
-                    <input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="Optional" className={input} />
+                    <label className="field-label">Total budget {code && `(${code})`}</label>
+                    <input
+                        inputMode="decimal"
+                        maxLength={14}
+                        value={budget}
+                        onChange={(e) => setBudget(e.target.value)}
+                        placeholder="Optional"
+                        className="field"
+                    />
                 </div>
             </div>
 
-            {code.length === 3 && code !== homeCur && (
+            {/^[A-Z]{3}$/.test(code) && code !== homeCur && (
                 <div>
-                    <label className={label}>
-                        Exchange rate (optional, shows your {homeCur} equivalent)
-                    </label>
+                    <label className="field-label">Exchange rate (optional, shows your {homeCur} equivalent)</label>
                     <div className="flex items-center gap-2">
                         <span className="shrink-0 text-sm text-slate-500">1 {homeCur} =</span>
-                        <input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="0" className={input} />
+                        <input
+                            inputMode="decimal"
+                            maxLength={16}
+                            value={rate}
+                            onChange={(e) => setRate(e.target.value)}
+                            placeholder="0"
+                            className="field"
+                        />
                         <span className="shrink-0 text-sm text-slate-500">{code}</span>
                     </div>
                     <button type="button" onClick={getRate} disabled={fetching} className="mt-2 text-sm font-medium text-accent-700">
@@ -226,16 +268,12 @@ export default function TripForm({ initial, onClose }: { initial?: Trip; onClose
                         type="button"
                         disabled={del.isPending}
                         onClick={() => confirm('Delete this trip and all its expenses and plans?') && del.mutate(initial.id)}
-                        className="rounded-xl border border-rose-300 px-4 py-3 font-semibold text-rose-600"
+                        className="btn btn-danger"
                     >
                         Delete
                     </button>
                 )}
-                <button
-                    type="submit"
-                    disabled={save.isPending}
-                    className="flex-1 rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
-                >
+                <button type="submit" disabled={save.isPending} className="btn btn-primary flex-1">
                     {save.isPending ? 'Saving…' : initial ? 'Save trip' : 'Create trip'}
                 </button>
             </div>

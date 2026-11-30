@@ -65,7 +65,7 @@ export default function JoinGroup() {
 
                 <div>
                     <label className="mb-1 block text-xs font-medium text-slate-500">Your name</label>
-                    <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl bg-slate-100 px-4 py-3 outline-none" />
+                    <input value={name} onChange={(e) => setName(e.target.value)} className="field" />
                 </div>
 
                 {p.guests.length > 0 && (
@@ -91,7 +91,7 @@ export default function JoinGroup() {
                 <button
                     type="submit"
                     disabled={join.isPending}
-                    className="w-full rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                    className="btn btn-primary w-full"
                 >
                     {join.isPending ? 'Joining…' : 'Join group'}
                 </button>

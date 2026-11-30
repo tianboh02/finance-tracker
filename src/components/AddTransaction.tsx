@@ -6,11 +6,29 @@ import { deleteTransaction, saveTransaction, suggestedUsuals } from '../api/tran
 import { addPreset, listPresets } from '../api/presets'
 import { deleteTripExpense, getTrip, saveTripExpense } from '../api/trips'
 import { currencySymbol, formatCurrency, formatMoney, HOME_CURRENCY, todayStr, toDateStr } from '../lib/format'
+import { MAX_NOTE, validateAmount, validateDate } from '../lib/validate'
 import { CATEGORIES, categoryIcon, usualKey, type Transaction, type TransactionInput } from '../types'
 import Sheet from './Sheet'
 
 type Props = { initial?: Transaction; defaultDate?: string; tripId?: string; onClose: () => void }
 type Chip = { id: string; label: string; amount: number | null; category: string; note: string | null; pinned: boolean }
+
+const LAST_KEY = 'lastCategory'
+const lastCategory = () => {
+    try {
+        const v = localStorage.getItem(LAST_KEY)
+        return CATEGORIES.some((c) => c.name === v) ? (v as string) : 'Food'
+    } catch {
+        return 'Food'
+    }
+}
+const rememberCategory = (c: string) => {
+    try {
+        localStorage.setItem(LAST_KEY, c)
+    } catch {
+        // storage unavailable: the default just won't be remembered
+    }
+}
 
 export default function AddTransaction({ initial, defaultDate, tripId, onClose }: Props) {
     const qc = useQueryClient()
@@ -19,7 +37,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
     const personal = !tripId
 
     const [amount, setAmount] = useState(initial ? String(initial.amount) : '')
-    const [category, setCategory] = useState(initial?.category ?? 'Food')
+    const [category, setCategory] = useState(initial?.category ?? lastCategory())
     const [note, setNote] = useState(initial?.note ?? '')
     const [date, setDate] = useState(initial?.date ?? defaultDate ?? todayStr())
     const [asPreset, setAsPreset] = useState(false)
@@ -39,7 +57,8 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
     })
 
     const code = personal ? (initial?.currency ?? HOME_CURRENCY) : (trip.data?.currency ?? '')
-    const n = parseFloat(amount)
+    const parsed = validateAmount(amount)
+    const n = parsed.ok ? parsed.cents / 100 : 0
     const homeEquivalent =
         trip.data?.rate && n > 0 ? formatCurrency(n / trip.data.rate, trip.data.home_currency) : null
 
@@ -81,7 +100,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
             await saveTransaction(fields)
             if (asPreset) {
                 await addPreset({
-                    name: fields.note || fields.category,
+                    name: (fields.note || fields.category).slice(0, 40),
                     amount: fields.amount,
                     category: fields.category,
                     note: fields.note,
@@ -89,7 +108,10 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                 })
             }
         },
-        onSuccess: done,
+        onSuccess: () => {
+            if (!initial) rememberCategory(category)
+            done()
+        },
         onError: (e: Error) => setError(e.message),
     })
     const del = useMutation({
@@ -100,12 +122,16 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!(n > 0)) return setError('Enter an amount above 0')
-        if (!date) return setError('Pick a date')
+        const a = validateAmount(amount)
+        if (a.ok === false) return setError(a.error)
+        if (note.trim().length > MAX_NOTE) return setError(`Note must be ${MAX_NOTE} characters or fewer`)
+        const dateError = validateDate(date)
+        if (dateError) return setError(dateError)
+        setError('')
         save.mutate({
             fields: {
                 id: initial?.id,
-                amount: Math.round(n * 100) / 100,
+                amount: a.cents / 100,
                 category,
                 note: note.trim() || null,
                 date,
@@ -117,7 +143,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
 
     const yesterday = toDateStr(subDays(new Date(), 1))
     const chip = (active: boolean) =>
-        `shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${active ? 'bg-accent-600 text-white' : 'bg-slate-100 text-slate-600'
+        `shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition active:scale-95 ${active ? 'bg-accent-600 text-white' : 'bg-slate-100 text-slate-600'
         }`
 
     const title = initial ? 'Edit expense' : personal ? 'New expense' : 'New trip expense'
@@ -163,13 +189,14 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
             )}
 
             <div>
-                <div className="flex items-center rounded-xl bg-slate-100 px-4">
+                <div className="flex items-center rounded-xl bg-slate-100 px-4 focus-within:ring-2 focus-within:ring-accent-600/40">
                     <span className="font-display text-2xl text-slate-400">{currencySymbol(code)}</span>
                     <input
                         ref={amountRef}
                         autoFocus
                         inputMode="decimal"
                         placeholder="0.00"
+                        maxLength={14}
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                         className="font-display w-full bg-transparent py-3 pl-2 text-4xl font-semibold tabular-nums outline-none"
@@ -195,9 +222,10 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
 
             <input
                 placeholder="Note (optional)"
+                maxLength={MAX_NOTE}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-xl bg-slate-100 px-4 py-3 outline-none"
+                className="field"
             />
 
             <div className="flex items-center gap-2">
@@ -205,9 +233,10 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                 <button type="button" onClick={() => setDate(yesterday)} className={chip(date === yesterday)}>Yesterday</button>
                 <input
                     type="date"
+                    min="2000-01-01"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="min-w-0 flex-1 rounded-xl bg-slate-100 px-3 py-1.5 text-sm outline-none"
+                    className="min-w-0 flex-1 rounded-xl bg-slate-100 px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent-600/40"
                 />
             </div>
 
@@ -249,16 +278,12 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                         type="button"
                         disabled={del.isPending}
                         onClick={() => confirm('Delete this expense?') && del.mutate(initial.id)}
-                        className="rounded-xl border border-rose-300 px-4 py-3 font-semibold text-rose-600"
+                        className="btn btn-danger"
                     >
                         Delete
                     </button>
                 )}
-                <button
-                    type="submit"
-                    disabled={save.isPending}
-                    className="flex-1 rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
-                >
+                <button type="submit" disabled={save.isPending} className="btn btn-primary flex-1">
                     {save.isPending ? 'Saving…' : 'Save'}
                 </button>
             </div>

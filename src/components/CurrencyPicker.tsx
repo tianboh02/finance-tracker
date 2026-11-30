@@ -7,7 +7,7 @@ export default function CurrencyPicker({ value, onChange }: Props) {
         <select
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full rounded-xl bg-slate-100 px-4 py-3 outline-none"
+            className="field"
         >
             {CURRENCIES.map((c) => (
                 <option key={c} value={c}>

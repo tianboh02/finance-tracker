@@ -70,7 +70,7 @@ export default function Layout() {
         <div className="flex h-full bg-app">
             <Sidebar
                 tripId={urlTripId ?? travel?.id ?? null}
-                addLabel={groupId ? 'Group expense' : urlTripId ? 'Trip expense' : 'New expense'}
+                addLabel={groupId ? 'New group expense' : urlTripId ? 'New trip expense' : 'New expense'}
                 onAdd={() => openSheet()}
                 canAdd={!inFriendView}
             />

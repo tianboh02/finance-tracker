@@ -81,7 +81,7 @@ export default function Friends() {
                     <button
                         onClick={() => create.mutate(false)}
                         disabled={create.isPending}
-                        className="w-full rounded-xl bg-accent-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                        className="btn btn-primary w-full"
                     >
                         {create.isPending ? 'Creating…' : 'Create invite link'}
                     </button>

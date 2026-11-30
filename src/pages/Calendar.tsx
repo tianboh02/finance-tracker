@@ -87,7 +87,7 @@ export default function Calendar() {
                             onClick={() => openSheet(undefined, day)}
                             className="rounded-full bg-accent-600 px-3 py-1 text-sm font-medium text-white"
                         >
-                            + Add
+                            Add
                         </button>
                     </div>
                     <TransactionList items={dayItems} countedCurrency={cur} onSelect={(t) => openSheet(t)} />

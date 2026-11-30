@@ -8,7 +8,7 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import Calendar from './pages/Calendar'
-import Month from './pages/Month'
+import History from './pages/History'
 import Presets from './pages/Presets'
 import Settings from './pages/Settings'
 import Trips from './pages/Trips'
@@ -42,7 +42,7 @@ export default function App() {
               >
                 <Route path="/" element={<Home />} />
                 <Route path="/calendar" element={<Calendar />} />
-                <Route path="/history" element={<Month />} />
+                <Route path="/history" element={<History />} />
                 <Route path="/presets" element={<Presets />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/trips" element={<Trips />} />

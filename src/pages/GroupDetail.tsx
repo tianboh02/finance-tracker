@@ -274,8 +274,8 @@ export default function GroupDetail() {
 
             {tab === 'expenses' && (
                 <div className="space-y-3">
-                    <button onClick={openAdd} className="w-full rounded-xl bg-accent-600 py-3 text-sm font-semibold text-white">
-                        + Add expense
+                    <button onClick={openAdd} className="btn btn-primary w-full">
+                        Add expense
                     </button>
                     {exps.length === 0 ? (
                         <p className="py-8 text-center text-sm text-slate-400">No expenses yet</p>
@@ -366,7 +366,7 @@ export default function GroupDetail() {
                     {g.created_by === user?.id && (
                         <button
                             onClick={() => confirm('Delete this group and all its expenses for everyone?') && drop.mutate()}
-                            className="w-full rounded-xl border border-rose-300 py-3 text-sm font-semibold text-rose-600"
+                            className="btn btn-danger w-full"
                         >
                             Delete group
                         </button>

@@ -119,7 +119,7 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
         `flex-1 rounded-lg py-1.5 text-sm font-medium transition ${on ? 'bg-accent-600 text-white' : 'text-slate-500'}`
 
     return (
-        <Sheet title={initial ? 'Edit expense' : 'Group expense'} subtitle={group.name} onClose={onClose} onSubmit={submit}>
+        <Sheet title={initial ? 'Edit expense' : 'New group expense'} subtitle={group.name} onClose={onClose} onSubmit={submit}>
             <div className="flex items-center rounded-xl bg-slate-100 px-4">
                 <span className="font-display text-2xl text-slate-400">{currencySymbol(group.currency)}</span>
                 <input
@@ -138,7 +138,7 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
                 maxLength={MAX_NOTE}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-xl bg-slate-100 px-4 py-3 outline-none"
+                className="field"
             />
 
             <div>
@@ -233,7 +233,7 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
                 min="2000-01-01"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-xl bg-slate-100 px-4 py-3 outline-none"
+                className="field"
             />
 
             {error && <p className="text-sm text-rose-600">{error}</p>}
@@ -247,7 +247,7 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
                             confirm('Delete this expense? Payments already recorded stay as they are, and balances will adjust.') &&
                             del.mutate(initial.id)
                         }
-                        className="rounded-xl border border-rose-300 px-4 py-3 font-semibold text-rose-600"
+                        className="btn btn-danger"
                     >
                         Delete
                     </button>
@@ -255,7 +255,7 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
                 <button
                     type="submit"
                     disabled={save.isPending}
-                    className="flex-1 rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                    className="btn btn-primary flex-1"
                 >
                     {save.isPending ? 'Saving…' : 'Save'}
                 </button>

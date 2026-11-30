@@ -73,7 +73,7 @@ export default function SettleSheet({ group, transfer, fromName, toName, onClose
                 min="2000-01-01"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-xl bg-slate-100 px-4 py-3 outline-none"
+                className="field"
             />
 
             {error && <p className="text-sm text-rose-600">{error}</p>}
@@ -81,7 +81,7 @@ export default function SettleSheet({ group, transfer, fromName, toName, onClose
             <button
                 type="submit"
                 disabled={save.isPending}
-                className="w-full rounded-xl bg-accent-600 py-3 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                className="btn btn-primary w-full"
             >
                 {save.isPending ? 'Saving…' : 'Mark received'}
             </button>
