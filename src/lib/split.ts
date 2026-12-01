@@ -74,3 +74,36 @@ export function suggestTransfers(net: Record<string, number>): Transfer[] {
     }
     return out
 }
+
+// Largest-remainder allocation: whole cents that always add up exactly to the total
+export function allocate(totalCents: number, weights: Record<string, number>): Record<string, number> {
+    const entries = Object.entries(weights).filter(([, w]) => w > 0)
+    const sum = entries.reduce((s, [, w]) => s + w, 0)
+    const out: Record<string, number> = {}
+    if (entries.length === 0 || sum <= 0) return out
+
+    const parts = entries.map(([id, w]) => {
+        const exact = (totalCents * w) / sum
+        const base = Math.floor(exact)
+        return { id, base, frac: exact - base }
+    })
+    let left = totalCents - parts.reduce((s, p) => s + p.base, 0)
+    const order = [...parts].sort((a, b) => b.frac - a.frac)
+    for (const p of order) {
+        if (left <= 0) break
+        p.base += 1
+        left--
+    }
+    if (left > 0) parts[0].base += left
+    for (const p of parts) out[p.id] = p.base
+    return out
+}
+
+// A percentage or share count. Blank means 0 (not involved). Returns null if invalid.
+export function parseWeight(input: string, max = 10000): number | null {
+    const s = input.trim().replace(/^(\d+),(\d{1,2})$/, '$1.$2')
+    if (s === '') return 0
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) return null
+    const n = Number(s)
+    return n > max ? null : n
+}

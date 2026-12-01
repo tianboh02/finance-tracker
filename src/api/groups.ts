@@ -124,8 +124,7 @@ export async function deleteExpense(id: string) {
 export async function listSettlements(groupId: string): Promise<Settlement[]> {
     const { data, error } = await supabase
         .from('group_settlements')
-        .select('id, from_member, to_member, amount, date')
-        .eq('group_id', groupId)
+        .select('id, from_member, to_member, amount, date, created_by')        .eq('group_id', groupId)
         .order('created_at', { ascending: false })
     if (error) fail(error)
     return (data ?? []).map((s) => ({ ...s, amount: Number(s.amount) })) as Settlement[]
@@ -156,5 +155,17 @@ export async function groupPreview(code: string): Promise<Preview | null> {
 export async function joinGroup(code: string, claim: string | null, name: string): Promise<string> {
     const { data, error } = await supabase.rpc('join_group', { p_code: code, p_claim: claim, p_name: name })
     if (error) fail(error)
+    return data as string
+}
+
+export async function leaveGroup(id: string): Promise<'left' | 'deleted'> {
+    const { data, error } = await supabase.rpc('leave_group', { p_group: id })
+    if (error) fail(error)
+    return data as 'left' | 'deleted'
+}
+
+export async function resetGroupInvite(id: string): Promise<string> {
+    const { data, error } = await supabase.rpc('reset_group_invite', { p_group: id })
+    if (error) fail(error, 'Only the person who created the group can reset the invite link.')
     return data as string
 }

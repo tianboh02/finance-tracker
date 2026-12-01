@@ -55,3 +55,35 @@ export function describeShare(level: Level, history: History, fromDate?: string)
                     : 'From this month'
     return `${l} · ${h}`
 }
+
+export type TripShareLevel = 'summary' | 'full'
+
+export type SharedTrip = {
+    id: string
+    name: string
+    country: string
+    flag: string
+    currency: string
+    start_date: string
+    end_date: string
+    budget: number | null
+    level: TripShareLevel
+    owner: string
+    owner_name: string
+}
+
+export type SharedPlan = {
+    id: string
+    kind: string
+    title: string
+    date: string | null
+    start_time: string | null
+    cost: number | null
+    notes: string | null
+    done: boolean
+}
+
+export const TRIP_LEVEL_LABEL: Record<TripShareLevel, string> = {
+    summary: 'Itinerary',
+    full: 'Itinerary and expenses',
+}

@@ -125,7 +125,15 @@ export type GExpense = {
     date: string
     shares: GShare[]
 }
-export type Settlement = { id: string; from_member: string; to_member: string; amount: number; date: string }
+export type Settlement = {
+    id: string
+    from_member: string
+    to_member: string
+    amount: number
+    date: string
+    created_by?: string | null
+}
+
 export type GroupExpenseInput = {
     id?: string
     group_id: string

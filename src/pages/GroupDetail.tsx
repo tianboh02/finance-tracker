@@ -4,15 +4,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
 import { useAuth } from '../auth/AuthProvider'
 import {
-    addGuest, deleteGroup, deleteSettlement, getGroup, listExpenses, listMembers,
-    listSettlements, removeMember, renameMember,
+    addGuest, deleteGroup, deleteSettlement, getGroup, leaveGroup, listExpenses, listMembers,
+    listSettlements, removeMember, renameMember, resetGroupInvite,
 } from '../api/groups'
 import { formatCurrency } from '../lib/format'
 import {
     fromCents, isEvenSplit, MAX_MEMBERS, netBalances, suggestTransfers, validateName, type Transfer,
 } from '../lib/split'
 import { stagger } from '../lib/stagger'
-import type { GExpense, Member } from '../types'
+import type { GExpense, Member, Settlement } from '../types'
 import Icon from '../components/Icon'
 import GroupExpenseForm from '../components/GroupExpenseForm'
 import SettleSheet from '../components/SettleSheet'
@@ -83,6 +83,20 @@ export default function GroupDetail() {
         onSuccess: () => { qc.invalidateQueries({ queryKey: ['groups'] }); navigate('/groups') },
         onError: fail,
     })
+    const leave = useMutation({
+        mutationFn: () => leaveGroup(id),
+        onSuccess: () => {
+            qc.removeQueries({ queryKey: ['g', id] })
+            qc.invalidateQueries({ queryKey: ['groups'] })
+            navigate('/groups')
+        },
+        onError: fail,
+    })
+    const reset = useMutation({
+        mutationFn: () => resetGroupInvite(id),
+        onSuccess: () => { setError(''); refresh() },
+        onError: fail,
+    })
 
     if (group.isLoading || members.isLoading) return <p className="p-8 text-center text-sm text-slate-400">Loading…</p>
     if (!group.data || !members.data) {
@@ -99,6 +113,7 @@ export default function GroupDetail() {
     const exps = expenses.data ?? []
     const setts = settlements.data ?? []
     const me = list.find((m) => m.user_id === user?.id)
+    const isCreator = g.created_by === user?.id
     const money = (n: number) => formatCurrency(n, g.currency)
     const nameOf = (mid: string) => {
         const m = list.find((x) => x.id === mid)
@@ -116,6 +131,12 @@ export default function GroupDetail() {
         if (ids.length === list.length) return 'everyone'
         if (ids.length <= 2) return ids.map(nameOf).join(' & ')
         return `${ids.length} people`
+    }
+
+    // Matches the database rule: the person who recorded it, the receiver, or the group creator
+    const canUndo = (s: Settlement) => {
+        const to = list.find((m) => m.id === s.to_member)
+        return s.created_by === user?.id || (!!to && to.user_id === user?.id) || isCreator
     }
 
     const copy = async () => {
@@ -144,6 +165,18 @@ export default function GroupDetail() {
         if (err) return setError(err)
         setError('')
         rename.mutate({ mid: m.id, name: n.trim() })
+    }
+
+    const onLeave = () => {
+        const lastOne = list.filter((m) => m.user_id && m.user_id !== user?.id).length === 0
+        const balance =
+            myNet === 0
+                ? ''
+                : `\n\nYou ${myNet > 0 ? 'are still owed' : 'still owe'} ${money(fromCents(Math.abs(myNet)))}. After you leave, the others can still record payments for you.`
+        const text = lastOne
+            ? 'You are the last person with an account in this group, so leaving deletes it for everyone. Continue?'
+            : `Leave "${g.name}"?\n\nYour past expenses stay, and your name is kept as a guest.${balance}`
+        if (confirm(text)) leave.mutate()
     }
 
     const seg = (t: Tab) =>
@@ -215,10 +248,7 @@ export default function GroupDetail() {
                                             </div>
                                             <span className="font-semibold tabular-nums">{money(t.amount)}</span>
                                             {canConfirm && (
-                                                <button
-                                                    onClick={() => setSettle(t)}
-                                                    className="rounded-lg bg-accent-600 px-3 py-1.5 text-xs font-semibold text-white"
-                                                >
+                                                <button onClick={() => setSettle(t)} className="btn btn-primary btn-sm">
                                                     Mark received
                                                 </button>
                                             )}
@@ -257,13 +287,15 @@ export default function GroupDetail() {
                                             <span className="block text-xs text-slate-400">{format(parseISO(s.date), 'd MMM yyyy')}</span>
                                         </span>
                                         <span className="font-semibold tabular-nums">{money(s.amount)}</span>
-                                        <button
-                                            onClick={() => confirm('Undo this payment? The amount will be owed again.') && undo.mutate(s.id)}
-                                            aria-label="Undo payment"
-                                            className="text-slate-400"
-                                        >
-                                            <Icon name="close" className="h-4 w-4" />
-                                        </button>
+                                        {canUndo(s) && (
+                                            <button
+                                                onClick={() => confirm('Undo this payment? The amount will be owed again.') && undo.mutate(s.id)}
+                                                aria-label="Undo payment"
+                                                className="text-slate-400 transition hover:text-slate-600"
+                                            >
+                                                <Icon name="close" className="h-4 w-4" />
+                                            </button>
+                                        )}
                                     </li>
                                 ))}
                             </ul>
@@ -312,11 +344,25 @@ export default function GroupDetail() {
                         </p>
                         <div className="flex gap-2">
                             <input readOnly value={inviteLink} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded-xl bg-slate-100 px-3 py-2.5 text-xs outline-none" />
-                            <button onClick={copy} className="shrink-0 rounded-xl bg-accent-600 px-4 text-sm font-semibold text-white">
+                            <button onClick={copy} className="btn btn-primary shrink-0">
                                 {copied ? 'Copied' : 'Copy'}
                             </button>
                         </div>
-                        <p className="text-xs text-slate-400">Or share the code <b className="text-slate-600">{g.invite_code}</b></p>
+                        <div className="flex items-center justify-between text-xs text-slate-400">
+                            <span>Or share the code <b className="text-slate-600">{g.invite_code}</b></span>
+                            {isCreator && (
+                                <button
+                                    onClick={() =>
+                                        confirm('Reset the invite link?\n\nThe current link and code stop working straight away. People already in the group stay.') &&
+                                        reset.mutate()
+                                    }
+                                    disabled={reset.isPending}
+                                    className="font-medium text-slate-500 disabled:opacity-50"
+                                >
+                                    Reset link
+                                </button>
+                            )}
+                        </div>
                     </section>
 
                     <section className={`${card} p-4`} style={stagger(3)}>
@@ -339,7 +385,7 @@ export default function GroupDetail() {
                                             <button
                                                 onClick={() => confirm(`Remove ${m.name}?`) && remove.mutate(m.id)}
                                                 aria-label={`Remove ${m.name}`}
-                                                className="text-slate-400"
+                                                className="text-slate-400 transition hover:text-slate-600"
                                             >
                                                 <Icon name="close" className="h-4 w-4" />
                                             </button>
@@ -355,22 +401,27 @@ export default function GroupDetail() {
                                 maxLength={40}
                                 onChange={(e) => setGuest(e.target.value)}
                                 placeholder="Add a friend without the app"
-                                className="min-w-0 flex-1 rounded-xl bg-slate-100 px-4 py-3 text-sm outline-none"
+                                className="field min-w-0 flex-1 text-sm"
                             />
-                            <button type="submit" disabled={add.isPending} className="rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 disabled:opacity-50">
+                            <button type="submit" disabled={add.isPending} className="btn btn-secondary">
                                 Add
                             </button>
                         </form>
                     </section>
 
-                    {g.created_by === user?.id && (
-                        <button
-                            onClick={() => confirm('Delete this group and all its expenses for everyone?') && drop.mutate()}
-                            className="btn btn-danger w-full"
-                        >
-                            Delete group
+                    <div className="space-y-2">
+                        <button onClick={onLeave} disabled={leave.isPending} className="btn btn-secondary w-full">
+                            {leave.isPending ? 'Leaving…' : 'Leave group'}
                         </button>
-                    )}
+                        {isCreator && (
+                            <button
+                                onClick={() => confirm('Delete this group and all its expenses for everyone?') && drop.mutate()}
+                                className="btn btn-danger w-full"
+                            >
+                                Delete group
+                            </button>
+                        )}
+                    </div>
                 </div>
             )}
 

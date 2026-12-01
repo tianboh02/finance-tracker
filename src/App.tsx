@@ -24,6 +24,7 @@ import JoinGroup from './pages/JoinGroup'
 import Friends from './pages/Friends'
 import FriendView from './pages/FriendView'
 import FriendInvite from './pages/FriendInvite'
+import FriendTrip from './pages/FriendTrip'
 
 export default function App() {
   return (
@@ -61,6 +62,7 @@ export default function App() {
                   <Route path="/friends" element={<Friends />} />
                   <Route path="/friends/:id" element={<FriendView />} />
                   <Route path="/friend-invite/:code" element={<FriendInvite />} />
+                  <Route path="/friend-trips/:id" element={<FriendTrip />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

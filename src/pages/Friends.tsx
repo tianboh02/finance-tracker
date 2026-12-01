@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
-import { createInvite, getInvite, listFriends, removeFriend, revokeInvite } from '../api/friends'
-import { describeShare, type Friend } from '../lib/friendTypes'
+import {
+    createInvite, getInvite, listFriends, removeFriend, revokeInvite, tripsSharedWithMe,
+} from '../api/friends'
+import { describeShare, TRIP_LEVEL_LABEL, type Friend } from '../lib/friendTypes'
+import { tripRange } from '../lib/trip'
 import { stagger } from '../lib/stagger'
 import InviteRow from '../components/InviteRow'
 import PeopleTabs from '../components/PeopleTabs'
@@ -15,6 +18,7 @@ export default function Friends() {
     const qc = useQueryClient()
     const friends = useQuery({ queryKey: ['friends'], queryFn: listFriends, ...live })
     const invite = useQuery({ queryKey: ['friend-invite'], queryFn: getInvite, ...live })
+    const sharedTrips = useQuery({ queryKey: ['f', 'shared-trips'], queryFn: tripsSharedWithMe, ...live })
 
     const [managing, setManaging] = useState<Friend | null>(null)
     const [freshId, setFreshId] = useState<string | null>(null)
@@ -61,7 +65,7 @@ export default function Friends() {
             <div className="rise" style={stagger(0)}>
                 <h2 className="font-display text-2xl font-semibold">Friends</h2>
                 <p className="text-sm text-slate-500">
-                    Let someone you trust see your spending. They can only look, never edit.
+                    Let someone you trust see your spending or a trip. They can only look, never edit.
                 </p>
             </div>
 
@@ -78,11 +82,7 @@ export default function Friends() {
                 {invite.error && <p className="text-sm text-rose-600">{(invite.error as Error).message}</p>}
 
                 {!invite.isLoading && !link && (
-                    <button
-                        onClick={() => create.mutate(false)}
-                        disabled={create.isPending}
-                        className="btn btn-primary w-full"
-                    >
+                    <button onClick={() => create.mutate(false)} disabled={create.isPending} className="btn btn-primary w-full">
                         {create.isPending ? 'Creating…' : 'Create invite link'}
                     </button>
                 )}
@@ -98,6 +98,33 @@ export default function Friends() {
                     />
                 )}
             </section>
+
+            {sharedTrips.data && sharedTrips.data.length > 0 && (
+                <section className="space-y-3">
+                    <h3 className="rise text-sm font-semibold text-slate-500" style={stagger(2)}>
+                        Trips shared with you ({sharedTrips.data.length})
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        {sharedTrips.data.map((t, i) => (
+                            <Link
+                                key={t.id}
+                                to={`/friend-trips/${t.id}`}
+                                style={stagger(i + 3)}
+                                className="bg-card rise flex items-center gap-3 rounded-2xl p-4 transition hover:border-slate-300"
+                            >
+                                <span className="text-3xl leading-none">{t.flag}</span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-semibold">{t.name}</span>
+                                    <span className="block truncate text-xs text-slate-500">
+                                        {t.owner_name} · {tripRange(t)}
+                                    </span>
+                                    <span className="block text-xs text-slate-400">{TRIP_LEVEL_LABEL[t.level]}</span>
+                                </span>
+                            </Link>
+                        ))}
+                    </div>
+                </section>
+            )}
 
             <section className="space-y-3">
                 <h3 className="rise text-sm font-semibold text-slate-500" style={stagger(2)}>
@@ -156,7 +183,7 @@ export default function Friends() {
                             <button
                                 onClick={() =>
                                     confirm(
-                                        `Remove ${f.name}?\n\nYou will both stop seeing each other's spending. To reconnect later you need a new invite link.`
+                                        `Remove ${f.name}?\n\nYou will both stop seeing each other's spending and trips. To reconnect later you need a new invite link.`
                                     ) && remove.mutate(f.id)
                                 }
                                 className="text-xs font-semibold text-rose-600"

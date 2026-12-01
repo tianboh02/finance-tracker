@@ -5,9 +5,11 @@ import { getTrip } from '../api/trips'
 import { tripRange } from '../lib/trip'
 import { useTravel } from '../lib/travel'
 import { useLayout } from '../lib/useLayout'
+import { stagger } from '../lib/stagger'
 import type { TripCtx } from '../lib/useTripCtx'
 import Icon from '../components/Icon'
 import TripForm from '../components/TripForm'
+import TripShareSheet from '../components/TripShareSheet'
 
 export default function TripLayout() {
     const { id } = useParams()
@@ -15,6 +17,7 @@ export default function TripLayout() {
     const { tripId: travelId, setTripId } = useTravel()
     const q = useQuery({ queryKey: ['trip', id], queryFn: () => getTrip(id!), enabled: !!id })
     const [editing, setEditing] = useState(false)
+    const [sharing, setSharing] = useState(false)
 
     if (q.isLoading) return <p className="p-8 text-center text-sm text-slate-400">Loading…</p>
     if (!q.data) {
@@ -31,27 +34,33 @@ export default function TripLayout() {
 
     return (
         <div className="space-y-4 p-4">
-            <Link to="/trips" className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+            <Link
+                to="/trips"
+                className="rise inline-flex items-center gap-1 text-xs font-medium text-slate-500"
+                style={stagger(0)}
+            >
                 <Icon name="back" className="h-4 w-4" />
                 All trips
             </Link>
 
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="rise flex flex-wrap items-start justify-between gap-3" style={stagger(1)}>
                 <div className="min-w-0">
                     <h2 className="font-display text-2xl font-semibold">{trip.flag} {trip.name}</h2>
                     <p className="text-sm text-slate-500">
                         {trip.country} · {tripRange(trip)} · {trip.home_currency} → {trip.currency}
                     </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <button
                         onClick={() => setTripId(on ? null : trip.id)}
-                        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${on ? 'bg-accent-600 text-white' : 'border border-slate-200 text-slate-600'
-                            }`}
+                        className={`btn btn-sm ${on ? 'btn-primary' : 'btn-secondary'}`}
                     >
                         {on ? 'Travel mode on' : 'Start travel mode'}
                     </button>
-                    <button onClick={() => setEditing(true)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600">
+                    <button onClick={() => setSharing(true)} className="btn btn-secondary btn-sm">
+                        Share
+                    </button>
+                    <button onClick={() => setEditing(true)} className="btn btn-secondary btn-sm">
                         Edit
                     </button>
                 </div>
@@ -60,6 +69,7 @@ export default function TripLayout() {
             <Outlet context={{ trip, openSheet } satisfies TripCtx} />
 
             {editing && <TripForm initial={trip} onClose={() => setEditing(false)} />}
+            {sharing && <TripShareSheet trip={trip} onClose={() => setSharing(false)} />}
         </div>
     )
 }
