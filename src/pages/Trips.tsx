@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listTrips, tripTotals } from '../api/trips'
 import { formatCurrency } from '../lib/format'
@@ -34,7 +34,7 @@ function TripCard({ trip, spent, on, onToggle }: { trip: Trip; spent: number; on
             <div className="mt-4">
                 {trip.budget ? (
                     <>
-                        <div className="h-1.5 rounded-full bg-slate-100">
+                        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
                             <div
                                 className={`anim-grow h-full rounded-full ${spent > trip.budget ? 'bg-rose-500' : 'bg-accent-600'}`}
                                 style={{ width: `${pct}%` }}
@@ -51,8 +51,7 @@ function TripCard({ trip, spent, on, onToggle }: { trip: Trip; spent: number; on
 
             <button
                 onClick={onToggle}
-                className={`relative z-10 mt-3 w-full rounded-lg py-2 text-sm font-medium transition ${on ? 'bg-accent-600 text-white' : 'border border-slate-200 text-slate-600'
-                    }`}
+                className={`btn relative z-10 mt-3 w-full ${on ? 'btn-primary' : 'btn-secondary'}`}
             >
                 {on ? 'Travel mode on' : 'Start travel mode'}
             </button>
@@ -61,6 +60,7 @@ function TripCard({ trip, spent, on, onToggle }: { trip: Trip; spent: number; on
 }
 
 export default function Trips() {
+    const navigate = useNavigate()
     const { tripId: travelId, setTripId } = useTravel()
     const trips = useQuery({ queryKey: ['trips'], queryFn: listTrips })
     const totals = useQuery({ queryKey: ['trip-totals'], queryFn: tripTotals })
@@ -73,9 +73,19 @@ export default function Trips() {
         ['Past', all.filter((x) => x.info.status === 'past').map((x) => x.t)],
     ]
 
+    // Turning travel mode on opens the trip, so the change is visible straight away
+    const toggle = (t: Trip) => {
+        if (travelId === t.id) {
+            setTripId(null)
+        } else {
+            setTripId(t.id)
+            navigate(`/trips/${t.id}`)
+        }
+    }
+
     return (
         <div className="space-y-6 p-4">
-            <div className="flex items-center justify-between">
+            <div className="rise flex items-center justify-between" style={stagger(0)}>
                 <h2 className="font-display text-2xl font-semibold">Trips</h2>
                 <button onClick={() => setCreating(true)} className="btn btn-primary btn-sm">
                     New trip
@@ -90,7 +100,7 @@ export default function Trips() {
                     <p className="text-3xl">🧳</p>
                     <p className="mt-2 font-semibold">No trips yet</p>
                     <p className="mt-1 text-sm text-slate-500">Add a trip to plan an itinerary, set a budget and log what you spend.</p>
-                    <button onClick={() => setCreating(true)} className="mt-4 btn btn-primary btn-sm">
+                    <button onClick={() => setCreating(true)} className="btn btn-primary mt-4">
                         Plan your first trip
                     </button>
                 </div>
@@ -108,7 +118,7 @@ export default function Trips() {
                                             trip={t}
                                             spent={totals.data?.[t.id] ?? 0}
                                             on={travelId === t.id}
-                                            onToggle={() => setTripId(travelId === t.id ? null : t.id)}
+                                            onToggle={() => toggle(t)}
                                         />
                                     </div>
                                 ))}

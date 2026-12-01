@@ -84,7 +84,10 @@ export default function Home() {
                     <section className="rise" style={stagger(2)}>
                         <div className="mb-2 flex items-center justify-between">
                             <h2 className="text-sm font-semibold text-slate-500">Recent</h2>
-                            <Link to="/presets" className="text-xs font-medium text-accent-700">Presets</Link>
+                            <div className="flex items-center gap-4">
+                                <Link to="/recurring" className="text-xs font-medium text-accent-700">Recurring</Link>
+                                <Link to="/presets" className="text-xs font-medium text-accent-700">Presets</Link>
+                            </div>
                         </div>
                         {txs.isLoading && <p className="py-6 text-center text-sm text-slate-400">Loading…</p>}
                         {txs.error && <p className="text-sm text-rose-600">{(txs.error as Error).message}</p>}

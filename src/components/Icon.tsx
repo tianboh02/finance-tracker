@@ -34,6 +34,14 @@ const ICONS = {
             <path d="M17 11l2 2 4-4" />
         </>
     ),
+    repeat: (
+        <>
+            <path d="M17 1l4 4-4 4" />
+            <path d="M3 11V9a4 4 0 014-4h14" />
+            <path d="M7 23l-4-4 4-4" />
+            <path d="M21 13v2a4 4 0 01-4 4H3" />
+        </>
+    ),
     users: (
         <>
             <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />

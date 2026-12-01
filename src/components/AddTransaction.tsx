@@ -4,14 +4,28 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { subDays } from 'date-fns'
 import { deleteTransaction, saveTransaction, suggestedUsuals } from '../api/transactions'
 import { addPreset, listPresets } from '../api/presets'
+import { createRecurring, runRecurring, type Frequency } from '../api/recurring'
 import { deleteTripExpense, getTrip, saveTripExpense } from '../api/trips'
 import { currencySymbol, formatCurrency, formatMoney, HOME_CURRENCY, todayStr, toDateStr } from '../lib/format'
+import { useToast } from '../lib/toast'
 import { MAX_NOTE, validateAmount, validateDate } from '../lib/validate'
 import { CATEGORIES, categoryIcon, usualKey, type Transaction, type TransactionInput } from '../types'
 import Sheet from './Sheet'
 
 type Props = { initial?: Transaction; defaultDate?: string; tripId?: string; onClose: () => void }
 type Chip = { id: string; label: string; amount: number | null; category: string; note: string | null; pinned: boolean }
+type Repeat = 'none' | Frequency
+
+const REPEATS: { value: Repeat; label: string }[] = [
+    { value: 'none', label: 'One-off' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
+]
+
+const REFRESH_KEYS = [
+    'transactions', 'monthly', 'presets', 'usuals', 'recurring', 'trip-expenses', 'trip-totals',
+]
 
 const LAST_KEY = 'lastCategory'
 const lastCategory = () => {
@@ -33,6 +47,7 @@ const rememberCategory = (c: string) => {
 export default function AddTransaction({ initial, defaultDate, tripId, onClose }: Props) {
     const qc = useQueryClient()
     const navigate = useNavigate()
+    const toast = useToast()
     const amountRef = useRef<HTMLInputElement>(null)
     const personal = !tripId
 
@@ -40,6 +55,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
     const [category, setCategory] = useState(initial?.category ?? lastCategory())
     const [note, setNote] = useState(initial?.note ?? '')
     const [date, setDate] = useState(initial?.date ?? defaultDate ?? todayStr())
+    const [repeat, setRepeat] = useState<Repeat>('none')
     const [asPreset, setAsPreset] = useState(false)
     const [isPrivate, setIsPrivate] = useState(initial?.is_private ?? false)
     const [error, setError] = useState('')
@@ -87,17 +103,35 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
         }
     }
 
+    const refreshAll = () => {
+        for (const k of REFRESH_KEYS) qc.invalidateQueries({ queryKey: [k] })
+    }
+
     const done = () => {
-        for (const k of ['transactions', 'monthly', 'presets', 'usuals', 'trip-expenses', 'trip-totals']) {
-            qc.invalidateQueries({ queryKey: [k] })
-        }
+        refreshAll()
         onClose()
     }
 
     const save = useMutation({
-        mutationFn: async ({ fields, asPreset }: { fields: TransactionInput; asPreset: boolean }) => {
+        mutationFn: async ({
+            fields, asPreset, repeat,
+        }: { fields: TransactionInput; asPreset: boolean; repeat: Repeat }) => {
             if (tripId) return saveTripExpense({ ...fields, trip_id: tripId })
-            await saveTransaction(fields)
+            if (repeat !== 'none') {
+                // The rule adds this expense (and later ones) itself
+                await createRecurring({
+                    amount: fields.amount,
+                    category: fields.category,
+                    note: fields.note,
+                    is_private: fields.is_private ?? false,
+                    frequency: repeat,
+                    start_date: fields.date,
+                    end_date: null,
+                })
+                await runRecurring()
+            } else {
+                await saveTransaction(fields)
+            }
             if (asPreset) {
                 await addPreset({
                     name: (fields.note || fields.category).slice(0, 40),
@@ -108,15 +142,46 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                 })
             }
         },
-        onSuccess: () => {
+        onSuccess: (_d, vars) => {
             if (!initial) rememberCategory(category)
+            if (vars.repeat !== 'none') toast.show(`Repeats ${vars.repeat}. Manage it under Recurring.`)
             done()
         },
         onError: (e: Error) => setError(e.message),
     })
+
+    const restore = async (t: Transaction) => {
+        if (tripId) {
+            await saveTripExpense({ amount: t.amount, category: t.category, note: t.note, date: t.date, trip_id: tripId })
+        } else {
+            await saveTransaction({
+                amount: t.amount,
+                category: t.category,
+                note: t.note,
+                date: t.date,
+                currency: t.currency ?? HOME_CURRENCY,
+                is_private: t.is_private ?? false,
+            })
+        }
+    }
+
     const del = useMutation({
-        mutationFn: (id: string) => (tripId ? deleteTripExpense(id) : deleteTransaction(id)),
-        onSuccess: done,
+        mutationFn: async (t: Transaction) => {
+            await (tripId ? deleteTripExpense(t.id) : deleteTransaction(t.id))
+            return t
+        },
+        onSuccess: (t) => {
+            done()
+            toast.show('Expense deleted', {
+                action: {
+                    label: 'Undo',
+                    run: async () => {
+                        await restore(t)
+                        refreshAll()
+                    },
+                },
+            })
+        },
         onError: (e: Error) => setError(e.message),
     })
 
@@ -127,6 +192,9 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
         if (note.trim().length > MAX_NOTE) return setError(`Note must be ${MAX_NOTE} characters or fewer`)
         const dateError = validateDate(date)
         if (dateError) return setError(dateError)
+        if (repeat !== 'none' && date < toDateStr(subDays(new Date(), 366))) {
+            return setError('A repeating expense can start at most a year back')
+        }
         setError('')
         save.mutate({
             fields: {
@@ -138,6 +206,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                 ...(personal ? { currency: initial?.currency ?? HOME_CURRENCY, is_private: isPrivate } : {}),
             },
             asPreset: asPreset && !initial && personal,
+            repeat: initial || !personal ? 'none' : repeat,
         })
     }
 
@@ -240,6 +309,24 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
                 />
             </div>
 
+            {personal && !initial && (
+                <div>
+                    <p className="field-label">Repeat</p>
+                    <div className="flex flex-wrap gap-2">
+                        {REPEATS.map((r) => (
+                            <button type="button" key={r.value} onClick={() => setRepeat(r.value)} className={chip(repeat === r.value)}>
+                                {r.label}
+                            </button>
+                        ))}
+                    </div>
+                    {repeat !== 'none' && (
+                        <p className="mt-1.5 text-xs text-slate-400">
+                            Added {repeat} from {date}. Manage it under Recurring.
+                        </p>
+                    )}
+                </div>
+            )}
+
             {personal && (
                 <div className="space-y-2">
                     {!initial && (
@@ -274,12 +361,7 @@ export default function AddTransaction({ initial, defaultDate, tripId, onClose }
 
             <div className="flex gap-2">
                 {initial && (
-                    <button
-                        type="button"
-                        disabled={del.isPending}
-                        onClick={() => confirm('Delete this expense?') && del.mutate(initial.id)}
-                        className="btn btn-danger"
-                    >
+                    <button type="button" disabled={del.isPending} onClick={() => del.mutate(initial)} className="btn btn-danger">
                         Delete
                     </button>
                 )}

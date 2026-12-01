@@ -88,6 +88,7 @@ export function Sidebar({ tripId, addLabel, onAdd, canAdd }: SidebarProps) {
                 <NavLink to="/calendar" className={link}><Icon name="calendar" className={ic} />Calendar</NavLink>
                 <NavLink to="/history" className={link}><Icon name="chart" className={ic} />History</NavLink>
                 <NavLink to="/presets" className={link}><Icon name="star" className={ic} />Presets</NavLink>
+                <NavLink to="/recurring" className={link}><Icon name="repeat" className={ic} />Recurring</NavLink>
             </nav>
 
             <p className={heading}>Social</p>

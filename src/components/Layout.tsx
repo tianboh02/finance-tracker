@@ -7,8 +7,10 @@ import AddTransaction from './AddTransaction'
 import Icon from './Icon'
 import { greeting } from '../lib/greeting'
 import { useHomeCurrency } from '../lib/homeCurrency'
+import { useTravel } from '../lib/travel'
 import { currentName, greetingName } from '../lib/user'
 import { useTravelTrip } from '../lib/useTravelTrip'
+import { useRecurringSync } from '../lib/useRecurringSync'
 import type { Transaction } from '../types'
 import type { LayoutContext } from '../lib/useLayout'
 
@@ -21,9 +23,11 @@ export default function Layout() {
     const { user } = useAuth()
     const { code: homeCode } = useHomeCurrency()
     const { trip: travel, tripId: travelId } = useTravelTrip()
+    const { hint, dismissHint } = useTravel()
     const { pathname } = useLocation()
     const navigate = useNavigate()
     const [sheet, setSheet] = useState<Sheet>({ open: false })
+    useRecurringSync()
 
     const urlTripId = matchPath('/trips/:id/*', pathname)?.params.id ?? null
     const groupId = matchPath('/groups/:id', pathname)?.params.id ?? null
@@ -57,6 +61,13 @@ export default function Layout() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
+    // The tip that points at the Home | trip switch closes itself after a few seconds
+    useEffect(() => {
+        if (!hint) return
+        const t = setTimeout(dismissHint, 9000)
+        return () => clearTimeout(t)
+    }, [hint, dismissHint])
+
     // The + button adds to whichever area you're in
     const openSheet: LayoutContext['openSheet'] = (tx, date) =>
         groupId
@@ -87,11 +98,36 @@ export default function Layout() {
 
                         <div className="flex shrink-0 items-center gap-2">
                             {travel ? (
-                                <div className="flex items-center rounded-full border border-slate-200 bg-[var(--color-card)] p-0.5">
-                                    <Link to="/" className={seg(!inTrips)}>Home</Link>
-                                    <Link to={`/trips/${travel.id}`} className={`${seg(inTrips)} max-w-[8rem] truncate`}>
-                                        {travel.flag} {travel.name}
-                                    </Link>
+                                <div className="relative">
+                                    {hint && (
+                                        <span className="pointer-events-none absolute -inset-1 animate-pulse rounded-full ring-2 ring-accent-600" />
+                                    )}
+                                    <div className="relative flex items-center rounded-full border border-slate-200 bg-[var(--color-card)] p-0.5">
+                                        <Link to="/" onClick={dismissHint} className={seg(!inTrips)}>Home</Link>
+                                        <Link
+                                            to={`/trips/${travel.id}`}
+                                            onClick={dismissHint}
+                                            className={`${seg(inTrips)} max-w-[8rem] truncate`}
+                                        >
+                                            {travel.flag} {travel.name}
+                                        </Link>
+                                    </div>
+
+                                    {hint && (
+                                        <div
+                                            role="status"
+                                            className="anim-fade absolute top-full right-0 z-30 mt-3 w-60 rounded-xl bg-hero p-3 text-xs text-white shadow-lg"
+                                        >
+                                            <span className="absolute -top-1.5 right-10 h-3 w-3 rotate-45 bg-hero" />
+                                            <p className="font-semibold">Travel mode is on</p>
+                                            <p className="mt-0.5 text-white/80">
+                                                Use this switch to jump between Home and {travel.flag} {travel.name} any time.
+                                            </p>
+                                            <button onClick={dismissHint} className="mt-2 font-semibold text-[#9be0c4]">
+                                                Got it
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             ) : (
                                 <Link to="/trips" className={`${pill} gap-1.5 px-3`}>
