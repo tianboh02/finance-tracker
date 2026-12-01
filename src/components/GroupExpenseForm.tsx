@@ -3,42 +3,29 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { deleteExpense, saveExpense } from '../api/groups'
 import { currencySymbol, formatCurrency, todayStr } from '../lib/format'
 import {
-    allocate, fromCents, isEvenSplit, MAX_NOTE, parseShareCents, parseWeight, validateAmount, validateDate,
+    allocate, fromCents, isEvenSplit, MAX_NOTE, parseShareCents, parseWeight, titleName, validateAmount,
+    validateDate,
 } from '../lib/split'
 import { useToast } from '../lib/toast'
 import type { GExpense, Group, Member } from '../types'
 import Sheet from './Sheet'
 
-type Mode = 'equal' | 'percent' | 'shares' | 'custom'
+type Mode = 'equal' | 'shares' | 'custom'
 type Result = { ok: true; cents: Record<string, number> } | { ok: false; error: string }
 type Props = { group: Group; members: Member[]; meId?: string; initial?: GExpense; onClose: () => void }
 
 const MODES: { value: Mode; label: string }[] = [
     { value: 'equal', label: 'Equally' },
-    { value: 'percent', label: 'Percent' },
-    { value: 'shares', label: 'Shares' },
-    { value: 'custom', label: 'Amounts' },
+    { value: 'shares', label: 'By shares' },
+    { value: 'custom', label: 'Exact amounts' },
 ]
-
-// Percentages that add up to exactly 100, e.g. 33.34 / 33.33 / 33.33
-function evenPercent(ids: string[]): Record<string, string> {
-    const n = ids.length
-    if (n === 0) return {}
-    const base = Math.floor(10000 / n)
-    let extra = 10000 - base * n
-    const out: Record<string, string> = {}
-    for (const id of ids) {
-        out[id] = ((base + (extra > 0 ? 1 : 0)) / 100).toFixed(2)
-        if (extra > 0) extra--
-    }
-    return out
-}
 
 export default function GroupExpenseForm({ group, members, meId, initial, onClose }: Props) {
     const qc = useQueryClient()
     const toast = useToast()
     const money = (cents: number) => formatCurrency(fromCents(cents), group.currency)
-    const label = (m: Member) => (m.id === meId ? 'You' : m.name)
+    const sym = currencySymbol(group.currency)
+    const label = (m: Member) => (m.id === meId ? 'You' : titleName(m.name))
 
     const [amount, setAmount] = useState(initial ? initial.amount.toFixed(2) : '')
     const [note, setNote] = useState(initial?.note ?? '')
@@ -51,7 +38,6 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
     const [custom, setCustom] = useState<Record<string, string>>(
         Object.fromEntries((initial?.shares ?? []).map((s) => [s.member_id, s.share.toFixed(2)]))
     )
-    const [pct, setPct] = useState<Record<string, string>>({})
     const [wts, setWts] = useState<Record<string, string>>({})
     const [error, setError] = useState('')
 
@@ -59,20 +45,16 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
     const totalC = amt.ok === true ? amt.cents : 0
     const ids = members.filter((m) => picked.has(m.id)).map((m) => m.id)
 
+    // Exact amounts
     const parsedCustom = members.map((m) => ({ m, c: parseShareCents(custom[m.id] ?? '') }))
     const badCustom = new Set(parsedCustom.filter((p) => p.c === null).map((p) => p.m.id))
     const assigned = parsedCustom.reduce((s, p) => s + (p.c ?? 0), 0)
     const remaining = totalC - assigned
+    const blanks = members.filter((m) => (custom[m.id] ?? '').trim() === '')
+    const assignedPct = totalC > 0 ? Math.min(100, (assigned / totalC) * 100) : 0
 
-    const weightSrc = mode === 'percent' ? pct : wts
-    const maxWeight = mode === 'percent' ? 100 : 10000
-    const badWeight = new Set(
-        members.filter((m) => parseWeight(weightSrc[m.id] ?? '', maxWeight) === null).map((m) => m.id)
-    )
-    const pctHundredths = members.reduce(
-        (s, m) => s + Math.round((parseWeight(pct[m.id] ?? '', 100) ?? 0) * 100),
-        0
-    )
+    // Shares
+    const badWeight = new Set(members.filter((m) => parseWeight(wts[m.id] ?? '') === null).map((m) => m.id))
 
     const compute = (m: Mode): Result => {
         if (amt.ok === false) return { ok: false, error: amt.error }
@@ -86,24 +68,20 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
             if (badCustom.size > 0) return { ok: false, error: 'Fix the highlighted amounts: digits with up to 2 decimals' }
             const diff = amt.cents - assigned
             if (diff > 0) return { ok: false, error: `${money(diff)} is still unassigned` }
-            if (diff < 0) return { ok: false, error: `The shares add up to ${money(-diff)} more than the total` }
+            if (diff < 0) return { ok: false, error: `The amounts add up to ${money(-diff)} more than the total` }
             const cents: Record<string, number> = {}
             for (const p of parsedCustom) if ((p.c ?? 0) > 0) cents[p.m.id] = p.c as number
-            if (Object.keys(cents).length === 0) return { ok: false, error: 'Give at least one person a share' }
+            if (Object.keys(cents).length === 0) return { ok: false, error: 'Give at least one person an amount' }
             return { ok: true, cents }
         }
 
-        const src = m === 'percent' ? pct : wts
         const weights: Record<string, number> = {}
         for (const mem of members) {
-            const v = parseWeight(src[mem.id] ?? '', m === 'percent' ? 100 : 10000)
+            const v = parseWeight(wts[mem.id] ?? '')
             if (v === null) return { ok: false, error: 'Fix the highlighted values' }
             if (v > 0) weights[mem.id] = v
         }
         if (Object.keys(weights).length === 0) return { ok: false, error: 'Give at least one person a share' }
-        if (m === 'percent' && pctHundredths !== 10000) {
-            return { ok: false, error: `Percentages add up to ${pctHundredths / 100}%, not 100%` }
-        }
         return { ok: true, cents: allocate(amt.cents, weights) }
     }
 
@@ -122,9 +100,6 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
                 )
             }
         }
-        if (next === 'percent' && Object.keys(pct).length === 0) {
-            setPct(evenPercent(ids.length ? ids : members.map((m) => m.id)))
-        }
         if (next === 'shares' && Object.keys(wts).length === 0) {
             setWts(Object.fromEntries(members.map((m) => [m.id, picked.has(m.id) ? '1' : ''])))
         }
@@ -133,9 +108,9 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
 
     const resetEqual = () => {
         const all = members.map((m) => m.id)
-        if (mode === 'percent') setPct(evenPercent(all))
-        else if (mode === 'shares') setWts(Object.fromEntries(all.map((i) => [i, '1'])))
-        else if (amt.ok === true) {
+        if (mode === 'shares') {
+            setWts(Object.fromEntries(all.map((i) => [i, '1'])))
+        } else if (amt.ok === true) {
             const even = allocate(amt.cents, Object.fromEntries(all.map((i) => [i, 1])))
             setCustom(Object.fromEntries(all.map((i) => [i, fromCents(even[i] ?? 0).toFixed(2)])))
         }
@@ -144,6 +119,22 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
     const fillRest = (id: string) => {
         const next = (parseShareCents(custom[id] ?? '') ?? 0) + remaining
         if (next >= 0) setCustom((c) => ({ ...c, [id]: fromCents(next).toFixed(2) }))
+    }
+
+    const splitRestEvenly = () => {
+        if (remaining <= 0 || blanks.length === 0) return
+        const part = allocate(remaining, Object.fromEntries(blanks.map((m) => [m.id, 1])))
+        setCustom((c) => ({
+            ...c,
+            ...Object.fromEntries(blanks.map((m) => [m.id, fromCents(part[m.id] ?? 0).toFixed(2)])),
+        }))
+    }
+
+    // Tidy "12" or "12,5" into "12.00" or "12.50" when leaving a box
+    const tidyBlur = (id: string) => {
+        const text = (custom[id] ?? '').trim()
+        const c = parseShareCents(text)
+        if (text !== '' && c !== null) setCustom((p) => ({ ...p, [id]: fromCents(c).toFixed(2) }))
     }
 
     const toggle = (id: string) =>
@@ -226,14 +217,15 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
     const seg = (on: boolean) =>
         `flex-1 rounded-lg py-1.5 text-xs font-medium transition sm:text-sm ${on ? 'bg-accent-600 text-white' : 'text-slate-500'
         }`
+    const link = 'font-medium text-accent-700 disabled:cursor-not-allowed disabled:opacity-40'
 
-    const setWeight = (id: string, v: string) =>
-        mode === 'percent' ? setPct((p) => ({ ...p, [id]: v })) : setWts((p) => ({ ...p, [id]: v }))
+    const over = remaining < 0
+    const full = totalC > 0 && remaining === 0
 
     return (
         <Sheet title={initial ? 'Edit expense' : 'New group expense'} subtitle={group.name} onClose={onClose} onSubmit={submit}>
             <div className="flex items-center rounded-xl bg-slate-100 px-4 focus-within:ring-2 focus-within:ring-accent-600/40">
-                <span className="font-display text-2xl text-slate-400">{currencySymbol(group.currency)}</span>
+                <span className="font-display text-2xl text-slate-400">{sym}</span>
                 <input
                     autoFocus
                     inputMode="decimal"
@@ -274,7 +266,7 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
                     ))}
                 </div>
 
-                {mode === 'equal' ? (
+                {mode === 'equal' && (
                     <>
                         <div className="flex flex-wrap gap-2">
                             {members.map((m) => (
@@ -286,7 +278,7 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
                                 </button>
                             ))}
                         </div>
-                        <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
+                        <div className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-400">
                             <span>Paying for someone else? Pick only the people it was for.</span>
                             <button
                                 type="button"
@@ -297,90 +289,135 @@ export default function GroupExpenseForm({ group, members, meId, initial, onClos
                             </button>
                         </div>
                     </>
-                ) : (
+                )}
+
+                {mode === 'shares' && (
                     <>
                         <ul className="space-y-2">
+                            {members.map((m) => (
+                                <li key={m.id} className="flex items-center gap-3">
+                                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{label(m)}</span>
+                                    {live.ok === true && live.cents[m.id] !== undefined && (
+                                        <span className="text-xs tabular-nums text-slate-400">{money(live.cents[m.id])}</span>
+                                    )}
+                                    <div
+                                        className={`flex w-24 items-center rounded-xl bg-slate-100 px-3 ${badWeight.has(m.id) ? 'ring-2 ring-rose-400' : 'focus-within:ring-2 focus-within:ring-accent-600/40'
+                                            }`}
+                                    >
+                                        <input
+                                            inputMode="decimal"
+                                            placeholder="0"
+                                            maxLength={8}
+                                            value={wts[m.id] ?? ''}
+                                            onChange={(e) => setWts((p) => ({ ...p, [m.id]: e.target.value }))}
+                                            className="w-full bg-transparent py-2 text-right text-sm tabular-nums outline-none"
+                                        />
+                                        <span className="pl-1 text-sm text-slate-400">×</span>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="mt-3 flex items-center justify-between text-xs">
+                            <button type="button" onClick={resetEqual} className={link}>
+                                Reset to equal
+                            </button>
+                            {badWeight.size > 0 ? (
+                                <span className="text-rose-600">Check the highlighted values</span>
+                            ) : (
+                                <span className="text-slate-400">
+                                    {members.reduce((s, m) => s + (parseWeight(wts[m.id] ?? '') ?? 0), 0)} shares in total
+                                </span>
+                            )}
+                        </div>
+                        <p className="mt-1.5 text-xs text-slate-400">
+                            Two shares pays double one share. Leave a box empty for anyone not involved.
+                        </p>
+                    </>
+                )}
+
+                {mode === 'custom' && (
+                    <div className="space-y-3">
+                        <div>
+                            <div className="flex items-baseline justify-between gap-3 text-sm">
+                                <span className="text-slate-500">
+                                    {money(assigned)} of {amt.ok === true ? money(totalC) : '–'} assigned
+                                </span>
+                                {amt.ok === false ? (
+                                    <span className="text-xs text-slate-400">Enter the total first</span>
+                                ) : badCustom.size > 0 ? (
+                                    <span className="text-xs font-medium text-rose-600">Check the highlighted amounts</span>
+                                ) : full ? (
+                                    <span className="text-xs font-medium text-accent-700">Fully assigned ✓</span>
+                                ) : over ? (
+                                    <span className="text-xs font-medium text-rose-600">Over by {money(-remaining)}</span>
+                                ) : (
+                                    <span className="text-xs font-medium text-amber-600">{money(remaining)} left</span>
+                                )}
+                            </div>
+                            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                                <div
+                                    className={`h-full rounded-full transition-[width] duration-300 ${over ? 'bg-rose-500' : full ? 'bg-accent-600' : 'bg-amber-400'
+                                        }`}
+                                    style={{ width: `${assignedPct}%` }}
+                                />
+                            </div>
+                        </div>
+
+                        <ul className="space-y-2.5">
                             {members.map((m) => {
-                                const bad = mode === 'custom' ? badCustom.has(m.id) : badWeight.has(m.id)
-                                const value = mode === 'custom' ? (custom[m.id] ?? '') : (weightSrc[m.id] ?? '')
+                                const own = parseShareCents(custom[m.id] ?? '') ?? 0
+                                const canRest = amt.ok === true && remaining !== 0 && own + remaining >= 0
                                 return (
-                                    <li key={m.id} className="flex items-center gap-2">
+                                    <li key={m.id} className="flex items-center gap-3">
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-100 text-xs font-semibold text-accent-700">
+                                            {label(m).charAt(0).toUpperCase()}
+                                        </span>
                                         <span className="min-w-0 flex-1 truncate text-sm font-medium">{label(m)}</span>
-                                        {mode !== 'custom' && live.ok === true && live.cents[m.id] !== undefined && (
-                                            <span className="text-xs tabular-nums text-slate-400">{money(live.cents[m.id])}</span>
-                                        )}
-                                        {mode === 'custom' && amt.ok === true && remaining > 0 && (
+                                        {canRest && (
                                             <button type="button" onClick={() => fillRest(m.id)} className="text-xs font-medium text-accent-700">
                                                 Rest
                                             </button>
                                         )}
                                         <div
-                                            className={`flex w-28 items-center rounded-xl bg-slate-100 px-3 ${bad ? 'ring-2 ring-rose-400' : 'focus-within:ring-2 focus-within:ring-accent-600/40'
+                                            className={`flex w-32 items-center rounded-xl bg-slate-100 px-3 ${badCustom.has(m.id)
+                                                    ? 'ring-2 ring-rose-400'
+                                                    : 'focus-within:ring-2 focus-within:ring-accent-600/40'
                                                 }`}
                                         >
-                                            {mode === 'custom' && (
-                                                <span className="text-sm text-slate-400">{currencySymbol(group.currency)}</span>
-                                            )}
+                                            <span className="text-sm text-slate-400">{sym}</span>
                                             <input
                                                 inputMode="decimal"
-                                                placeholder="0"
-                                                maxLength={8}
-                                                value={value}
-                                                onChange={(e) =>
-                                                    mode === 'custom'
-                                                        ? setCustom((c) => ({ ...c, [m.id]: e.target.value }))
-                                                        : setWeight(m.id, e.target.value)
-                                                }
+                                                placeholder="0.00"
+                                                maxLength={14}
+                                                value={custom[m.id] ?? ''}
+                                                onChange={(e) => setCustom((c) => ({ ...c, [m.id]: e.target.value }))}
+                                                onBlur={() => tidyBlur(m.id)}
                                                 className="w-full bg-transparent py-2 pl-1.5 text-right text-sm tabular-nums outline-none"
                                             />
-                                            {mode === 'percent' && <span className="pl-1 text-sm text-slate-400">%</span>}
-                                            {mode === 'shares' && <span className="pl-1 text-sm text-slate-400">×</span>}
                                         </div>
                                     </li>
                                 )
                             })}
                         </ul>
 
-                        <div className="mt-3 flex items-center justify-between text-sm">
-                            <button type="button" onClick={resetEqual} className="text-xs font-medium text-accent-700">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+                            <button
+                                type="button"
+                                onClick={splitRestEvenly}
+                                disabled={remaining <= 0 || blanks.length === 0}
+                                className={link}
+                            >
+                                Split the rest equally
+                            </button>
+                            <button type="button" onClick={() => setCustom({})} className={link}>
+                                Clear all
+                            </button>
+                            <button type="button" onClick={resetEqual} disabled={amt.ok === false} className={link}>
                                 Reset to equal
                             </button>
-                            {mode === 'percent' ? (
-                                badWeight.size > 0 ? (
-                                    <span className="text-rose-600">Check the highlighted values</span>
-                                ) : pctHundredths === 10000 ? (
-                                    <span className="text-accent-700">Total 100% ✓</span>
-                                ) : pctHundredths < 10000 ? (
-                                    <span className="text-amber-600">{(10000 - pctHundredths) / 100}% left</span>
-                                ) : (
-                                    <span className="text-rose-600">Over by {(pctHundredths - 10000) / 100}%</span>
-                                )
-                            ) : mode === 'shares' ? (
-                                badWeight.size > 0 ? (
-                                    <span className="text-rose-600">Check the highlighted values</span>
-                                ) : (
-                                    <span className="text-slate-400">
-                                        {members.reduce((s, m) => s + (parseWeight(wts[m.id] ?? '') ?? 0), 0)} shares in total
-                                    </span>
-                                )
-                            ) : amt.ok === false ? (
-                                <span className="text-slate-400">Enter the total first</span>
-                            ) : badCustom.size > 0 ? (
-                                <span className="text-rose-600">Check the highlighted amounts</span>
-                            ) : remaining === 0 ? (
-                                <span className="text-accent-700">All assigned ✓</span>
-                            ) : remaining > 0 ? (
-                                <span className="text-amber-600">{money(remaining)} left to assign</span>
-                            ) : (
-                                <span className="text-rose-600">Over by {money(-remaining)}</span>
-                            )}
                         </div>
-                        <p className="mt-1 text-xs text-slate-400">
-                            {mode === 'shares'
-                                ? 'Shares split the total in proportion. Two shares pays double one share. Leave a box empty for anyone not involved.'
-                                : 'Leave a box empty for anyone not involved.'}
-                        </p>
-                    </>
+                        <p className="text-xs text-slate-400">Leave a box empty for anyone not involved.</p>
+                    </div>
                 )}
             </div>
 

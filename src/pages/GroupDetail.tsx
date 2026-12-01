@@ -9,7 +9,8 @@ import {
 } from '../api/groups'
 import { formatCurrency } from '../lib/format'
 import {
-    fromCents, isEvenSplit, MAX_MEMBERS, netBalances, suggestTransfers, validateName, type Transfer,
+    capFirst, fromCents, isEvenSplit, MAX_MEMBERS, netBalances, suggestTransfers, titleName, validateName,
+    type Transfer,
 } from '../lib/split'
 import { stagger } from '../lib/stagger'
 import type { GExpense, Member, Settlement } from '../types'
@@ -117,7 +118,7 @@ export default function GroupDetail() {
     const money = (n: number) => formatCurrency(n, g.currency)
     const nameOf = (mid: string) => {
         const m = list.find((x) => x.id === mid)
-        return !m ? 'Someone' : m.id === me?.id ? 'You' : m.name
+        return !m ? 'Someone' : m.id === me?.id ? 'You' : titleName(m.name)
     }
 
     const net = netBalances(list.map((m) => m.id), exps, setts)
@@ -126,11 +127,25 @@ export default function GroupDetail() {
     const total = exps.reduce((s, e) => s + e.amount, 0)
     const inviteLink = `${window.location.origin}${import.meta.env.BASE_URL}join/${g.invite_code}`
 
+    // "Everyone", "You & Jennie", "3 people"
     const forWhom = (e: GExpense) => {
         const ids = e.shares.map((s) => s.member_id)
-        if (ids.length === list.length) return 'everyone'
-        if (ids.length <= 2) return ids.map(nameOf).join(' & ')
+        if (ids.length === list.length) return 'Everyone'
+        if (ids.length === 1) return `Only ${nameOf(ids[0])}`
+        if (ids.length === 2) return ids.map(nameOf).join(' & ')
         return `${ids.length} people`
+    }
+    const splitLine = (e: GExpense) =>
+        e.shares.length === 1
+            ? forWhom(e)
+            : `${isEvenSplit(e.shares) ? 'Equal split' : 'Custom split'} · ${forWhom(e)}`
+
+    // Expenses arrive newest first, so group consecutive rows by day
+    const days: [string, GExpense[]][] = []
+    for (const e of exps) {
+        const last = days[days.length - 1]
+        if (last && last[0] === e.date) last[1].push(e)
+        else days.push([e.date, [e]])
     }
 
     // Matches the database rule: the person who recorded it, the receiver, or the group creator
@@ -194,7 +209,7 @@ export default function GroupDetail() {
             <div className="rise" style={stagger(0)}>
                 <h2 className="font-display text-2xl font-semibold">{g.name}</h2>
                 <p className="text-sm text-slate-500">
-                    {list.length} people · {g.currency} · {money(total)} spent in total
+                    {list.length} {list.length === 1 ? 'person' : 'people'} · {g.currency} · {money(total)} spent
                 </p>
             </div>
 
@@ -268,7 +283,7 @@ export default function GroupDetail() {
                                     <li key={m.id} className="flex items-center justify-between text-sm">
                                         <span>{nameOf(m.id)}</span>
                                         <span className={c > 0 ? 'text-accent-700' : c < 0 ? 'text-rose-600' : 'text-slate-400'}>
-                                            {c === 0 ? 'settled' : `${c > 0 ? 'gets back' : 'owes'} ${money(fromCents(Math.abs(c)))}`}
+                                            {c === 0 ? 'Settled' : `${c > 0 ? 'Gets back' : 'Owes'} ${money(fromCents(Math.abs(c)))}`}
                                         </span>
                                     </li>
                                 )
@@ -305,33 +320,40 @@ export default function GroupDetail() {
             )}
 
             {tab === 'expenses' && (
-                <div className="space-y-3">
+                <div className="space-y-5">
                     <button onClick={openAdd} className="btn btn-primary w-full">
                         Add expense
                     </button>
-                    {exps.length === 0 ? (
-                        <p className="py-8 text-center text-sm text-slate-400">No expenses yet</p>
-                    ) : (
-                        <ul className="bg-card divide-y divide-slate-100 overflow-hidden rounded-2xl">
-                            {exps.map((e, i) => (
-                                <li key={e.id} className="rise" style={stagger(i)}>
-                                    <button
-                                        onClick={() => setSheet({ open: true, expense: e })}
-                                        className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50"
-                                    >
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate font-medium">{e.note || 'Expense'}</span>
-                                            <span className="block text-xs text-slate-400">
-                                                {nameOf(e.paid_by)} paid · for {forWhom(e)}
-                                                {!isEvenSplit(e.shares) && ' · custom split'} · {format(parseISO(e.date), 'EEE d MMM')}
+
+                    {exps.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No expenses yet</p>}
+
+                    {days.map(([date, rows], di) => (
+                        <section key={date} className="rise space-y-2" style={stagger(di)}>
+                            <div className="flex items-baseline justify-between gap-3 px-1">
+                                <h3 className="text-sm font-semibold text-slate-600">{format(parseISO(date), 'EEEE d MMM')}</h3>
+                                <span className="text-sm font-semibold tabular-nums text-slate-500">
+                                    {money(rows.reduce((s, e) => s + e.amount, 0))}
+                                </span>
+                            </div>
+                            <ul className="bg-card divide-y divide-slate-100 overflow-hidden rounded-2xl">
+                                {rows.map((e) => (
+                                    <li key={e.id}>
+                                        <button
+                                            onClick={() => setSheet({ open: true, expense: e })}
+                                            className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50"
+                                        >
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate font-medium">{e.note ? capFirst(e.note) : 'Expense'}</span>
+                                                <span className="mt-0.5 block text-xs text-slate-500">{nameOf(e.paid_by)} paid</span>
+                                                <span className="block text-xs text-slate-400">{splitLine(e)}</span>
                                             </span>
-                                        </span>
-                                        <span className="font-semibold tabular-nums">{money(e.amount)}</span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                                            <span className="font-semibold tabular-nums">{money(e.amount)}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    ))}
                 </div>
             )}
 
@@ -372,7 +394,7 @@ export default function GroupDetail() {
                                 const mine = m.id === me?.id
                                 return (
                                     <li key={m.id} className="flex items-center gap-2 py-2.5 text-sm">
-                                        <span className="min-w-0 flex-1 truncate font-medium">{m.name}</span>
+                                        <span className="min-w-0 flex-1 truncate font-medium">{titleName(m.name)}</span>
                                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">
                                             {mine ? 'You' : m.user_id ? 'Monovra user' : 'Guest'}
                                         </span>

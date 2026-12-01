@@ -10,6 +10,7 @@ import { stagger } from '../lib/stagger'
 import { currencyName } from '../types'
 import CurrencyPicker from '../components/CurrencyPicker'
 import Icon, { type IconName } from '../components/Icon'
+import NotificationSettings from '../components/NotificationSettings'
 import SwitchCurrency from '../components/SwitchCurrency'
 
 const THEMES: { value: Mode; label: string; icon: IconName }[] = [
@@ -121,7 +122,9 @@ export default function Settings() {
                 </div>
             </section>
 
-            <section className={card} style={stagger(4)}>
+            <NotificationSettings />
+
+            <section className={card} style={stagger(5)}>
                 <h3 className="mb-3 text-sm font-semibold text-slate-500">Account</h3>
                 <div className="mb-4 flex items-center gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-100 font-semibold text-accent-700">
@@ -138,7 +141,7 @@ export default function Settings() {
                 </button>
             </section>
 
-            <section className={card} style={stagger(5)}>
+            <section className={card} style={stagger(6)}>
                 <h3 className="mb-1 text-sm font-semibold text-slate-500">Delete account</h3>
                 <p className="mb-3 text-xs text-slate-400">
                     Permanently deletes your account, expenses, budgets, trips and friend connections. Groups you created

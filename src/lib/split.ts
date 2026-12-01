@@ -107,3 +107,12 @@ export function parseWeight(input: string, max = 10000): number | null {
     const n = Number(s)
     return n > max ? null : n
 }
+
+// Display only: "jennie" becomes "Jennie". Names that already have capitals are left as typed.
+export function titleName(name: string): string {
+    const n = name.trim()
+    if (n !== n.toLowerCase()) return n
+    return n.replace(/(^|[\s'-])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase())
+}
+
+export const capFirst = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
