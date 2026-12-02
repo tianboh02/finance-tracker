@@ -3,9 +3,20 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listGroups } from '../api/groups'
 import { stagger } from '../lib/stagger'
-import PeopleTabs from '../components/PeopleTabs'
 import GroupForm from '../components/GroupForm'
 import Icon from '../components/Icon'
+import PeopleTabs from '../components/PeopleTabs'
+
+// Accepts a full invite link, a link with other text around it, or just the code
+// (older groups have 12 characters, newer ones have 32)
+function parseInvite(input: string): string | null {
+    const s = input.trim()
+    const fromLink = s.match(/\/join\/([a-f0-9]{12,32})(?![a-f0-9])/i)
+    const code = fromLink ? fromLink[1] : /^[a-f0-9]{12,32}$/i.test(s) ? s : null
+    return code ? code.toLowerCase() : null
+}
+
+const BAD_INVITE = "That doesn't look like an invite link or code. Ask for the link again."
 
 export default function Groups() {
     const navigate = useNavigate()
@@ -16,18 +27,26 @@ export default function Groups() {
 
     const join = (e: React.FormEvent) => {
         e.preventDefault()
-        // accepts a bare code or a pasted invite link
-        const raw = code.trim().split(/[?#]/)[0].split('/').filter(Boolean).pop()?.toLowerCase() ?? ''
-        if (!/^[a-f0-9]{12}$/.test(raw)) {
-            return setJoinError("That doesn't look like an invite link or code. Ask for the link again.")
-        }
+        const c = parseInvite(code)
+        if (!c) return setJoinError(BAD_INVITE)
         setJoinError('')
-        navigate(`/join/${raw}`)
+        navigate(`/join/${c}`)
+    }
+
+    const paste = async () => {
+        try {
+            const text = await navigator.clipboard.readText()
+            setCode(text)
+            setJoinError(text.trim() && !parseInvite(text) ? BAD_INVITE : '')
+        } catch {
+            setJoinError("Couldn't read the clipboard. Paste it into the box instead.")
+        }
     }
 
     return (
         <div className="mx-auto max-w-3xl space-y-5 p-4">
             <PeopleTabs />
+
             <div className="rise flex items-center justify-between" style={stagger(0)}>
                 <h2 className="font-display text-2xl font-semibold">Groups</h2>
                 <button onClick={() => setCreating(true)} className="btn btn-primary btn-sm">
@@ -69,20 +88,42 @@ export default function Groups() {
                 ))}
             </div>
 
-            <form onSubmit={join} className="bg-card rise rounded-2xl p-4" style={stagger(5)}>
-                <p className="mb-2 text-sm font-semibold text-slate-500">Have an invite?</p>
+            <form onSubmit={join} className="bg-card rise space-y-3 rounded-2xl p-4" style={stagger(5)}>
+                <div>
+                    <h3 className="text-sm font-semibold text-slate-500">Have an invite?</h3>
+                    <p className="mt-1 text-xs text-slate-400">
+                        Paste an invite link or code. You can also scan a group's QR code with your phone's camera.
+                    </p>
+                </div>
+
                 <div className="flex gap-2">
                     <input
                         value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        placeholder="Paste the invite link or code"
-                        className="min-w-0 flex-1 rounded-xl bg-slate-100 px-4 py-3 outline-none"
+                        onChange={(e) => {
+                            setCode(e.target.value)
+                            if (joinError) setJoinError('')
+                        }}
+                        placeholder="Invite link or code"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        aria-invalid={!!joinError}
+                        className="field min-w-0 flex-1"
                     />
-                    {joinError && <p className="mt-2 text-sm text-rose-600">{joinError}</p>}
-                    <button type="submit" className="rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600">
-                        Join
+                    <button type="button" onClick={paste} className="btn btn-secondary shrink-0">
+                        Paste
                     </button>
                 </div>
+
+                {joinError && (
+                    <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs text-rose-600">
+                        {joinError}
+                    </p>
+                )}
+
+                <button type="submit" disabled={!code.trim()} className="btn btn-primary w-full">
+                    Join group
+                </button>
             </form>
 
             {creating && <GroupForm onClose={() => setCreating(false)} />}

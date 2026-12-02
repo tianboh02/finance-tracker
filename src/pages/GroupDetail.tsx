@@ -16,6 +16,7 @@ import { stagger } from '../lib/stagger'
 import type { GExpense, Member, Settlement } from '../types'
 import Icon from '../components/Icon'
 import GroupExpenseForm from '../components/GroupExpenseForm'
+import GroupInvite from '../components/GroupInvite'
 import SettleSheet from '../components/SettleSheet'
 
 type Tab = 'settle' | 'expenses' | 'members'
@@ -32,7 +33,6 @@ export default function GroupDetail() {
     const [sheet, setSheet] = useState<{ open: boolean; expense?: GExpense }>({ open: false })
     const [settle, setSettle] = useState<Transfer | null>(null)
     const [guest, setGuest] = useState('')
-    const [copied, setCopied] = useState(false)
     const [error, setError] = useState('')
 
     const group = useQuery({ queryKey: ['g', id, 'group'], queryFn: () => getGroup(id) })
@@ -152,16 +152,6 @@ export default function GroupDetail() {
     const canUndo = (s: Settlement) => {
         const to = list.find((m) => m.id === s.to_member)
         return s.created_by === user?.id || (!!to && to.user_id === user?.id) || isCreator
-    }
-
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(inviteLink)
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1800)
-        } catch {
-            setError('Could not copy. Select the link and copy it by hand.')
-        }
     }
 
     const submitGuest = (e: React.FormEvent) => {
@@ -360,31 +350,20 @@ export default function GroupDetail() {
             {tab === 'members' && (
                 <div className="space-y-4">
                     <section className={`${card} space-y-3 p-4`} style={stagger(2)}>
-                        <h3 className="text-sm font-semibold text-slate-500">Invite friends who use Monovra</h3>
-                        <p className="text-xs text-slate-400">
-                            Anyone with this link can join the group, so only share it with people in it.
-                        </p>
-                        <div className="flex gap-2">
-                            <input readOnly value={inviteLink} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded-xl bg-slate-100 px-3 py-2.5 text-xs outline-none" />
-                            <button onClick={copy} className="btn btn-primary shrink-0">
-                                {copied ? 'Copied' : 'Copy'}
-                            </button>
+                        <div>
+                            <h3 className="text-sm font-semibold text-slate-500">Invite people</h3>
+                            <p className="mt-1 text-xs text-slate-400">
+                                Share the link or show the QR code. Anyone who has it can join, so only share it with people in
+                                the group.
+                            </p>
                         </div>
-                        <div className="flex items-center justify-between text-xs text-slate-400">
-                            <span>Or share the code <b className="text-slate-600">{g.invite_code}</b></span>
-                            {isCreator && (
-                                <button
-                                    onClick={() =>
-                                        confirm('Reset the invite link?\n\nThe current link and code stop working straight away. People already in the group stay.') &&
-                                        reset.mutate()
-                                    }
-                                    disabled={reset.isPending}
-                                    className="font-medium text-slate-500 disabled:opacity-50"
-                                >
-                                    Reset link
-                                </button>
-                            )}
-                        </div>
+                        <GroupInvite
+                            link={inviteLink}
+                            code={g.invite_code}
+                            canReset={isCreator}
+                            resetting={reset.isPending}
+                            onReset={() => reset.mutate()}
+                        />
                     </section>
 
                     <section className={`${card} p-4`} style={stagger(3)}>
